@@ -10,8 +10,8 @@ import { ReviewsModule } from './reviews/reviews.module';
 import { ComplaintsModule } from './complaints/complaints.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ReportsModule } from './reports/reports.module';
-
+import { ScheduleModule } from '@nestjs/schedule';
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, HealthModule, AuthModule, UsersModule, VenuesModule, BookingsModule, ReviewsModule, ComplaintsModule, DashboardModule, ReportsModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, HealthModule, AuthModule, UsersModule, VenuesModule, BookingsModule, ReviewsModule, ComplaintsModule, DashboardModule, ReportsModule,  ScheduleModule.forRoot()],
 })
 export class AppModule {}

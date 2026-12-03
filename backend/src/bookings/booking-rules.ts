@@ -1,3 +1,4 @@
+
 import { BadRequestException } from '@nestjs/common';
 import { BookingStatus, PricingType } from '@prisma/client';
 import type { AppRole } from '../common/auth/auth.types';
@@ -16,12 +17,19 @@ import {
   type SlotStatus,
 } from './booking.types';
 
-/** Default project timezone offset (+07:00 Asia/Ho_Chi_Minh) in minutes. */
+/** Múi giờ mặc định của dự án: Asia/Ho_Chi_Minh (+07:00). */
 export const VN_TIMEZONE_OFFSET_MINUTES = 7 * 60;
-export const SLOT_DURATION_MINUTES = 60;
+
+/** Mỗi slot đặt sân dài 30 phút. */
+export const SLOT_DURATION_MINUTES = 30;
+
+/** Tối đa 12 slot liên tiếp, tương đương 6 giờ. */
 export const MAX_CONSECUTIVE_SLOTS = 12;
+
 export const CANCELLATION_DEADLINE_HOURS = 2;
 export const DEFAULT_FALLBACK_PRICE_PER_HOUR = 100000;
+
+/** Giờ mặc định để hiển thị lịch sân; không lấy từ openingHours trong database. */
 export const DEFAULT_OPENS_AT = '06:00';
 export const DEFAULT_CLOSES_AT = '22:00';
 
@@ -41,31 +49,36 @@ export const BOOKING_STATUS_TRANSITIONS: BookingTransitionMap = {
 };
 
 /**
- * Converts HH:mm (or 24:00 when allowed) into minutes from midnight.
+ * Chuyển HH:mm thành số phút tính từ 00:00.
  */
 export function timeToMinutes(value: string, allow24 = false): number {
   if (!isValidTimeString(value, allow24)) {
-    throw new BadRequestException(`Invalid time format "${value}", expected HH:mm`);
+    throw new BadRequestException(
+      `Invalid time format "${value}", expected HH:mm`,
+    );
   }
+
   if (value === '24:00') {
     return 24 * 60;
   }
+
   const [hours, minutes] = value.split(':').map(Number);
   return hours * 60 + minutes;
 }
 
 /**
- * Formats minutes from midnight [0..1440] back into HH:mm.
+ * Chuyển số phút thành HH:mm.
  */
 export function minutesToTime(totalMinutes: number): string {
   const clamped = Math.max(0, Math.min(24 * 60, totalMinutes));
   const hours = Math.floor(clamped / 60);
   const minutes = clamped % 60;
+
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 }
 
 /**
- * Builds an exact UTC Date from a local YYYY-MM-DD and HH:mm using the configured offset.
+ * Tạo Date từ ngày và giờ địa phương theo múi giờ cấu hình.
  */
 export function buildDateTimeFromLocal(
   dateStr: string,
@@ -73,53 +86,71 @@ export function buildDateTimeFromLocal(
   offsetMinutes: number = VN_TIMEZONE_OFFSET_MINUTES,
 ): Date {
   if (!isValidDateString(dateStr)) {
-    throw new BadRequestException(`Invalid date "${dateStr}", expected YYYY-MM-DD`);
+    throw new BadRequestException(
+      `Invalid date "${dateStr}", expected YYYY-MM-DD`,
+    );
   }
+
   const minutes = timeToMinutes(timeStr, true);
   const [year, month, day] = dateStr.split('-').map(Number);
+
   const utcMs =
     Date.UTC(year, month - 1, day, 0, 0, 0, 0) +
     (minutes - offsetMinutes) * 60_000;
+
   return new Date(utcMs);
 }
 
 /**
- * Extracts local calendar date (YYYY-MM-DD), weekday (0=Sun..6=Sat), and minutes from midnight.
+ * Lấy ngày, thứ và số phút trong ngày theo múi giờ địa phương.
  */
 export function extractLocalCalendarParts(
   date: Date,
   offsetMinutes: number = VN_TIMEZONE_OFFSET_MINUTES,
 ): { date: string; weekday: number; minutesOfDay: number } {
   const shifted = new Date(date.getTime() + offsetMinutes * 60_000);
+
   const year = shifted.getUTCFullYear();
   const month = String(shifted.getUTCMonth() + 1).padStart(2, '0');
   const day = String(shifted.getUTCDate()).padStart(2, '0');
+
   return {
     date: `${year}-${month}-${day}`,
     weekday: shifted.getUTCDay(),
-    minutesOfDay: shifted.getUTCHours() * 60 + shifted.getUTCMinutes(),
+    minutesOfDay:
+      shifted.getUTCHours() * 60 + shifted.getUTCMinutes(),
   };
 }
 
 /**
- * Returns YYYY-MM-DD shifted by `dayDelta` days from `baseDateStr`.
+ * Cộng ngày vào chuỗi YYYY-MM-DD.
  */
-export function addDaysToDateString(baseDateStr: string, dayDelta: number): string {
+export function addDaysToDateString(
+  baseDateStr: string,
+  dayDelta: number,
+): string {
   if (!isValidDateString(baseDateStr)) {
     throw new BadRequestException(`Invalid date "${baseDateStr}"`);
   }
+
   const [year, month, day] = baseDateStr.split('-').map(Number);
   const shifted = new Date(Date.UTC(year, month - 1, day + dayDelta));
+
   const y = shifted.getUTCFullYear();
   const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
   const d = String(shifted.getUTCDate()).padStart(2, '0');
+
   return `${y}-${m}-${d}`;
 }
 
 /**
- * Computes half-open interval overlap: [a.startAt, a.endAt) intersects [b.startAt, b.endAt).
+ * Kiểm tra hai khoảng thời gian có giao nhau hay không.
+ * Hai khoảng chạm nhau ở điểm đầu/cuối vẫn được xem là không giao nhau.
  */
-export function intervalsOverlap(a: TimeInterval, b: TimeInterval): boolean {
+export function intervalsOverlap(
+  a: TimeInterval,
+  b: TimeInterval,
+): boolean {
   return (
     a.startAt.getTime() < b.endAt.getTime() &&
     b.startAt.getTime() < a.endAt.getTime()
@@ -127,123 +158,268 @@ export function intervalsOverlap(a: TimeInterval, b: TimeInterval): boolean {
 }
 
 /**
- * Converts a numeric or Prisma Decimal-like price into a finite JavaScript number.
+ * Chuyển giá Prisma Decimal hoặc giá dạng chuỗi thành number.
  */
 export function toNumericPrice(
   value: number | string | { toString(): string },
 ): number {
-  const numeric = typeof value === 'number' ? value : Number(value.toString());
-  return Number.isFinite(numeric) ? Math.round(numeric * 100) / 100 : 0;
+  const numeric =
+    typeof value === 'number' ? value : Number(value.toString());
+
+  return Number.isFinite(numeric)
+    ? Math.round(numeric * 100) / 100
+    : 0;
+}
+export interface CourtOperatingWindowInput {
+  opensAt: string;
+  closesAt: string;
 }
 
 /**
- * Resolves effective opening hours for a given weekday.
- * If the venue configured opening hours for any weekday, missing weekdays are treated as closed;
- * if no opening hours are configured at all yet, defaults to 06:00-22:00.
+ * Tính tiền theo một mức giá cố định của sân.
+ * Mỗi segment là 30 phút.
  */
-export function resolveDayOpeningWindow(
-  weekday: number,
-  openingHours: ReadonlyArray<OpeningHourWindow>,
-): { isClosed: boolean; opensAt: string | null; closesAt: string | null } {
-  if (openingHours.length === 0) {
+export function calculateFixedBookingTotalPrice(params: {
+  segments: ReadonlyArray<TimeInterval>;
+  pricePerHour: number | string | { toString(): string };
+}): {
+  totalPrice: number;
+  breakdown: ReadonlyArray<{
+    startAt: string;
+    endAt: string;
+    price: number;
+    pricingType: PricingType;
+  }>;
+} {
+  const { segments, pricePerHour } = params;
+  const hourlyPrice = toNumericPrice(pricePerHour);
+
+  if (!Number.isFinite(hourlyPrice) || hourlyPrice <= 0) {
+    throw new BadRequestException('Invalid court hourly price');
+  }
+
+  if (segments.length === 0) {
+    throw new BadRequestException(
+      'At least one booking segment is required',
+    );
+  }
+
+  const breakdown = segments.map((segment) => {
+    const durationMinutes =
+      (segment.endAt.getTime() - segment.startAt.getTime()) / 60_000;
+
+    if (
+      !Number.isFinite(durationMinutes) ||
+      durationMinutes !== SLOT_DURATION_MINUTES
+    ) {
+      throw new BadRequestException('Each segment must be 30 minutes');
+    }
+
     return {
-      isClosed: false,
-      opensAt: DEFAULT_OPENS_AT,
-      closesAt: DEFAULT_CLOSES_AT,
+      startAt: segment.startAt.toISOString(),
+      endAt: segment.endAt.toISOString(),
+      price: Math.round((hourlyPrice / 2) * 100) / 100,
+      pricingType: PricingType.STANDARD,
     };
-  }
-  const matched = openingHours.find((item) => item.weekday === weekday);
-  if (!matched || matched.isClosed) {
-    return { isClosed: true, opensAt: null, closesAt: null };
-  }
-  const openMinutes = timeToMinutes(matched.opensAt);
-  const closeMinutes = timeToMinutes(matched.closesAt, true);
-  if (openMinutes >= closeMinutes) {
-    return { isClosed: true, opensAt: null, closesAt: null };
-  }
+  });
+
   return {
-    isClosed: false,
-    opensAt: matched.opensAt,
-    closesAt: matched.closesAt,
+    totalPrice: Math.round(
+      breakdown.reduce((sum, item) => sum + item.price, 0) * 100,
+    ) / 100,
+    breakdown,
   };
 }
 
 /**
- * Resolves the price & pricing tier for a specific [slotStartMinutes, slotEndMinutes) on weekday.
- * Precedence: day-specific PEAK > day-specific WEEKEND/STANDARD > all-days PEAK > all-days WEEKEND > all-days STANDARD.
+ * Kiểm tra toàn bộ khoảng đặt có nằm trong một khung hoạt động của sân.
+ */
+export function isWithinCourtOperatingWindow(params: {
+  startAt: Date;
+  endAt: Date;
+  operatingWindows: ReadonlyArray<CourtOperatingWindowInput>;
+  offsetMinutes?: number;
+}): boolean {
+  const {
+    startAt,
+    endAt,
+    operatingWindows,
+    offsetMinutes = VN_TIMEZONE_OFFSET_MINUTES,
+  } = params;
+
+  if (
+    Number.isNaN(startAt.getTime()) ||
+    Number.isNaN(endAt.getTime()) ||
+    startAt.getTime() >= endAt.getTime()
+  ) {
+    return false;
+  }
+
+  const start = extractLocalCalendarParts(startAt, offsetMinutes);
+  const end = extractLocalCalendarParts(endAt, offsetMinutes);
+
+  if (start.date !== end.date) {
+    return false;
+  }
+
+  return operatingWindows.some((window) => {
+    try {
+      const opens = timeToMinutes(window.opensAt);
+      const closes = timeToMinutes(window.closesAt);
+
+      return (
+        opens < closes &&
+        start.minutesOfDay >= opens &&
+        end.minutesOfDay <= closes
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+/**
+ * Giữ hàm cũ để tương thích với các nơi đang gọi.
+ *
+ * openingHours vẫn được giữ trong database và type,
+ * nhưng không còn được dùng để giới hạn giờ đặt sân.
+ */
+export function resolveDayOpeningWindow(
+  _weekday: number,
+  _openingHours: ReadonlyArray<OpeningHourWindow>,
+): {
+  isClosed: boolean;
+  opensAt: string | null;
+  closesAt: string | null;
+} {
+  return {
+    isClosed: false,
+    opensAt: DEFAULT_OPENS_AT,
+    closesAt: DEFAULT_CLOSES_AT,
+  };
+}
+
+/**
+ * Tìm giá theo khung giờ.
+ *
+ * Quy tắc mới sử dụng STANDARD + weekday null cho tất cả các ngày.
+ * Các loại WEEKEND, PEAK và weekday cũ vẫn được giữ để tương thích dữ liệu.
  */
 export function resolveSlotPricing(
   slotStartMinutes: number,
   slotEndMinutes: number,
-  weekday: number,
+  _weekday: number,
   rules: ReadonlyArray<PricingRuleWindow>,
 ): { price: number; pricingType: PricingType } {
-  const isWeekendDay = weekday === 0 || weekday === 6;
-
   const coveringRules = rules.filter((rule) => {
     const ruleStart = timeToMinutes(rule.startsAt);
     const ruleEnd = timeToMinutes(rule.endsAt, true);
-    const weekdayMatches = rule.weekday === null || rule.weekday === weekday;
+
     return (
-      weekdayMatches &&
       ruleStart <= slotStartMinutes &&
       slotEndMinutes <= ruleEnd
     );
   });
 
-  const scoreRule = (rule: PricingRuleWindow): number => {
-    const specificity = rule.weekday === weekday ? 10 : 0;
-    const typeWeight =
-      rule.type === PricingType.PEAK
-        ? 3
-        : rule.type === PricingType.WEEKEND && isWeekendDay
-          ? 2
-          : rule.type === PricingType.STANDARD
-            ? 1
-            : 0;
-    // Ignore WEEKEND rules on weekdays unless nothing else matches.
-    if (rule.type === PricingType.WEEKEND && !isWeekendDay) {
-      return -1;
-    }
-    return specificity + typeWeight;
-  };
+  if (coveringRules.length > 0) {
+    const ranked = [...coveringRules].sort((a, b) => {
+      // Ưu tiên STANDARD vì đây là loại dùng cho cấu hình giá mới.
+      const score = (type: PricingType) =>
+        type === PricingType.STANDARD
+          ? 3
+          : type === PricingType.PEAK
+            ? 2
+            : 1;
 
-  const ranked = coveringRules
-    .map((rule) => ({ rule, score: scoreRule(rule) }))
-    .filter((entry) => entry.score >= 0)
-    .sort((a, b) => b.score - a.score);
+      return score(b.type) - score(a.type);
+    });
 
-  if (ranked.length > 0) {
     return {
-      price: toNumericPrice(ranked[0].rule.pricePerHour),
-      pricingType: ranked[0].rule.type,
-    };
-  }
-
-  const fallbackStandard = rules.find(
-    (rule) =>
-      rule.type === PricingType.STANDARD &&
-      (rule.weekday === null || rule.weekday === weekday),
-  );
-  if (fallbackStandard) {
-    return {
-      price: toNumericPrice(fallbackStandard.pricePerHour),
-      pricingType: PricingType.STANDARD,
+      price: toNumericPrice(ranked[0].pricePerHour),
+      pricingType: ranked[0].type,
     };
   }
 
   return {
     price: DEFAULT_FALLBACK_PRICE_PER_HOUR,
-    pricingType: isWeekendDay ? PricingType.WEEKEND : PricingType.STANDARD,
+    pricingType: PricingType.STANDARD,
   };
 }
 
 /**
- * Generates an hourly availability row for a single court and calendar date.
+ * Tách một khoảng thời gian theo các mốc bắt đầu/kết thúc của bảng giá.
+ * Nhờ đó một booking có thể đi qua nhiều khung giá khác nhau.
+ */
+function splitIntervalByPricingRules(
+  interval: TimeInterval,
+  rules: ReadonlyArray<PricingRuleWindow>,
+  offsetMinutes: number,
+): ReadonlyArray<TimeInterval> {
+  const startParts = extractLocalCalendarParts(
+    interval.startAt,
+    offsetMinutes,
+  );
+  const endParts = extractLocalCalendarParts(
+    interval.endAt,
+    offsetMinutes,
+  );
+
+  if (startParts.date !== endParts.date) {
+    throw new BadRequestException('Booking cannot span across midnight');
+  }
+
+  const boundaries = new Set<number>([
+    startParts.minutesOfDay,
+    endParts.minutesOfDay,
+  ]);
+
+  for (const rule of rules) {
+    const ruleStart = timeToMinutes(rule.startsAt);
+    const ruleEnd = timeToMinutes(rule.endsAt, true);
+
+    if (
+      ruleStart > startParts.minutesOfDay &&
+      ruleStart < endParts.minutesOfDay
+    ) {
+      boundaries.add(ruleStart);
+    }
+
+    if (
+      ruleEnd > startParts.minutesOfDay &&
+      ruleEnd < endParts.minutesOfDay
+    ) {
+      boundaries.add(ruleEnd);
+    }
+  }
+
+  const sorted = [...boundaries].sort((a, b) => a - b);
+
+  return sorted.slice(0, -1).map((startMinute, index) => {
+    const endMinute = sorted[index + 1];
+
+    return {
+      startAt: buildDateTimeFromLocal(
+        startParts.date,
+        minutesToTime(startMinute),
+        offsetMinutes,
+      ),
+      endAt: buildDateTimeFromLocal(
+        startParts.date,
+        minutesToTime(endMinute),
+        offsetMinutes,
+      ),
+    };
+  });
+}
+
+/**
+ * Tạo lịch khả dụng theo từng slot 30 phút.
+ *
+ * openingHours được giữ dưới dạng tham số tùy chọn để tương thích
+ * với những service cũ đang truyền tham số này.
  */
 export function buildDayAvailabilityRow(params: {
   dateStr: string;
-  openingHours: ReadonlyArray<OpeningHourWindow>;
+  openingHours?: ReadonlyArray<OpeningHourWindow>;
   pricingRules: ReadonlyArray<PricingRuleWindow>;
   maintenanceBlocks: ReadonlyArray<MaintenanceWindow>;
   bookings: ReadonlyArray<BookingWindow>;
@@ -252,7 +428,6 @@ export function buildDayAvailabilityRow(params: {
 }): DayAvailabilityRow {
   const {
     dateStr,
-    openingHours,
     pricingRules,
     maintenanceBlocks,
     bookings,
@@ -260,29 +435,25 @@ export function buildDayAvailabilityRow(params: {
     offsetMinutes = VN_TIMEZONE_OFFSET_MINUTES,
   } = params;
 
-  const midnightUtc = buildDateTimeFromLocal(dateStr, '00:00', offsetMinutes);
-  const { weekday } = extractLocalCalendarParts(midnightUtc, offsetMinutes);
-  const dayOpening = resolveDayOpeningWindow(weekday, openingHours);
+  const midnightUtc = buildDateTimeFromLocal(
+    dateStr,
+    '00:00',
+    offsetMinutes,
+  );
+  const { weekday } = extractLocalCalendarParts(
+    midnightUtc,
+    offsetMinutes,
+  );
 
-  if (dayOpening.isClosed || !dayOpening.opensAt || !dayOpening.closesAt) {
-    return {
-      date: dateStr,
-      weekday,
-      isClosed: true,
-      opensAt: null,
-      closesAt: null,
-      availableCount: 0,
-      slots: [],
-    };
-  }
+  const openMinutes = timeToMinutes(DEFAULT_OPENS_AT);
+  const closeMinutes = timeToMinutes(DEFAULT_CLOSES_AT);
 
-  const openMinutes = timeToMinutes(dayOpening.opensAt);
-  const closeMinutes = timeToMinutes(dayOpening.closesAt, true);
   const activeBookings = bookings.filter((booking) =>
     ACTIVE_BLOCKING_BOOKING_STATUSES.includes(booking.status),
   );
 
   const slots: AvailabilitySlot[] = [];
+
   for (
     let cursor = openMinutes;
     cursor + SLOT_DURATION_MINUTES <= closeMinutes;
@@ -291,25 +462,74 @@ export function buildDayAvailabilityRow(params: {
     const slotEnd = cursor + SLOT_DURATION_MINUTES;
     const startTime = minutesToTime(cursor);
     const endTime = minutesToTime(slotEnd);
-    const startAt = buildDateTimeFromLocal(dateStr, startTime, offsetMinutes);
-    const endAt = buildDateTimeFromLocal(dateStr, endTime, offsetMinutes);
+
+    const startAt = buildDateTimeFromLocal(
+      dateStr,
+      startTime,
+      offsetMinutes,
+    );
+    const endAt = buildDateTimeFromLocal(
+      dateStr,
+      endTime,
+      offsetMinutes,
+    );
+
     const slotInterval: TimeInterval = { startAt, endAt };
 
     const maintenanceMatch = maintenanceBlocks.find((block) =>
       intervalsOverlap(slotInterval, block),
     );
+
     const bookingMatch = activeBookings.find((booking) =>
       intervalsOverlap(slotInterval, booking),
     );
+
     const isPast = startAt.getTime() <= now.getTime();
-    const { price, pricingType } = resolveSlotPricing(
-      cursor,
-      slotEnd,
-      weekday,
+
+    // Tính giá thực tế cho 30 phút, kể cả khi slot đi qua ranh giới giá.
+    const pricingParts = splitIntervalByPricingRules(
+      slotInterval,
       pricingRules,
+      offsetMinutes,
     );
 
+    let slotTotal = 0;
+    let firstPricingType: PricingType = PricingType.STANDARD;
+
+    for (let index = 0; index < pricingParts.length; index += 1) {
+      const part = pricingParts[index];
+      const partStart = extractLocalCalendarParts(
+        part.startAt,
+        offsetMinutes,
+      );
+      const partEnd = extractLocalCalendarParts(
+        part.endAt,
+        offsetMinutes,
+      );
+
+      const pricing = resolveSlotPricing(
+        partStart.minutesOfDay,
+        partEnd.minutesOfDay,
+        weekday,
+        pricingRules,
+      );
+
+      if (index === 0) {
+        firstPricingType = pricing.pricingType;
+      }
+
+      const durationMinutes =
+        (part.endAt.getTime() - part.startAt.getTime()) / 60_000;
+
+      slotTotal += pricing.price * (durationMinutes / 60);
+    }
+
+    // price vẫn biểu diễn đơn giá theo giờ để tương thích giao diện cũ.
+    const effectiveHourlyPrice =
+      slotTotal / (SLOT_DURATION_MINUTES / 60);
+
     let status: SlotStatus = 'AVAILABLE';
+
     if (maintenanceMatch) {
       status = 'MAINTENANCE';
     } else if (bookingMatch) {
@@ -325,8 +545,8 @@ export function buildDayAvailabilityRow(params: {
       startAt: startAt.toISOString(),
       endAt: endAt.toISOString(),
       status,
-      price,
-      pricingType,
+      price: Math.round(effectiveHourlyPrice * 100) / 100,
+      pricingType: firstPricingType,
       isBooked: Boolean(bookingMatch),
       isMaintenance: Boolean(maintenanceMatch),
       maintenanceReason: maintenanceMatch?.reason,
@@ -337,23 +557,32 @@ export function buildDayAvailabilityRow(params: {
     date: dateStr,
     weekday,
     isClosed: false,
-    opensAt: dayOpening.opensAt,
-    closesAt: dayOpening.closesAt,
-    availableCount: slots.filter((slot) => slot.status === 'AVAILABLE').length,
+    opensAt: DEFAULT_OPENS_AT,
+    closesAt: DEFAULT_CLOSES_AT,
+    availableCount: slots.filter(
+      (slot) => slot.status === 'AVAILABLE',
+    ).length,
     slots,
   };
 }
 
 /**
- * Validates and merges contiguous hourly slots into a single [startAt, endAt) interval.
- * Rejects empty lists, non-hourly steps, gaps, overlaps, or exceeding MAX_CONSECUTIVE_SLOTS.
+ * Gộp các slot 30 phút liên tiếp thành một khoảng đặt sân.
+ * Giữ tên hourlySegments để tương thích với code cũ.
  */
 export function mergeContiguousSlots(
   rawSlots: ReadonlyArray<TimeInterval>,
-): { startAt: Date; endAt: Date; hourlySegments: ReadonlyArray<TimeInterval> } {
+): {
+  startAt: Date;
+  endAt: Date;
+  hourlySegments: ReadonlyArray<TimeInterval>;
+} {
   if (rawSlots.length === 0) {
-    throw new BadRequestException('At least one time slot must be selected');
+    throw new BadRequestException(
+      'At least one time slot must be selected',
+    );
   }
+
   if (rawSlots.length > MAX_CONSECUTIVE_SLOTS) {
     throw new BadRequestException(
       `Cannot book more than ${MAX_CONSECUTIVE_SLOTS} consecutive slots at once`,
@@ -366,15 +595,19 @@ export function mergeContiguousSlots(
 
   for (let index = 0; index < sorted.length; index += 1) {
     const current = sorted[index];
+
     const durationMinutes =
       (current.endAt.getTime() - current.startAt.getTime()) / 60_000;
+
     if (durationMinutes !== SLOT_DURATION_MINUTES) {
       throw new BadRequestException(
         `Each slot must be exactly ${SLOT_DURATION_MINUTES} minutes`,
       );
     }
+
     if (index > 0) {
       const previous = sorted[index - 1];
+
       if (previous.endAt.getTime() !== current.startAt.getTime()) {
         throw new BadRequestException(
           'Selected time slots must be consecutive without gaps or duplicates',
@@ -391,7 +624,10 @@ export function mergeContiguousSlots(
 }
 
 /**
- * Splits a continuous [startAt, endAt) interval into hourly segments and validates alignment.
+ * Chia khoảng đặt liên tục thành các slot 30 phút.
+ *
+ * Cả giờ bắt đầu và kết thúc đều phải nằm trên mốc 00 hoặc 30 phút.
+ * Không cho phép đặt xuyên qua ngày tiếp theo.
  */
 export function splitIntervalIntoHourlySlots(
   startAt: Date,
@@ -403,10 +639,14 @@ export function splitIntervalIntoHourlySlots(
     Number.isNaN(endAt.getTime()) ||
     startAt.getTime() >= endAt.getTime()
   ) {
-    throw new BadRequestException('End time must be strictly after start time');
+    throw new BadRequestException(
+      'End time must be strictly after start time',
+    );
   }
 
-  const totalMinutes = (endAt.getTime() - startAt.getTime()) / 60_000;
+  const totalMinutes =
+    (endAt.getTime() - startAt.getTime()) / 60_000;
+
   if (totalMinutes % SLOT_DURATION_MINUTES !== 0) {
     throw new BadRequestException(
       `Booking duration must be a multiple of ${SLOT_DURATION_MINUTES} minutes`,
@@ -414,39 +654,67 @@ export function splitIntervalIntoHourlySlots(
   }
 
   const slotCount = totalMinutes / SLOT_DURATION_MINUTES;
+
   if (slotCount > MAX_CONSECUTIVE_SLOTS) {
     throw new BadRequestException(
-      `Cannot book more than ${MAX_CONSECUTIVE_SLOTS} consecutive hours at once`,
+      `Cannot book more than ${MAX_CONSECUTIVE_SLOTS} consecutive slots`,
     );
   }
 
-  const startParts = extractLocalCalendarParts(startAt, offsetMinutes);
-  const endParts = extractLocalCalendarParts(
-    new Date(endAt.getTime() - 1),
+  const startParts = extractLocalCalendarParts(
+    startAt,
     offsetMinutes,
   );
+  const endParts = extractLocalCalendarParts(endAt, offsetMinutes);
+
   if (startParts.date !== endParts.date) {
-    throw new BadRequestException('Booking cannot span across midnight');
+    throw new BadRequestException(
+      'Booking cannot span across midnight',
+    );
   }
-  if (startParts.minutesOfDay % 30 !== 0) {
-    throw new BadRequestException('Booking start time must align to 30-minute boundaries');
+
+  if (
+    startParts.minutesOfDay % SLOT_DURATION_MINUTES !== 0 ||
+    endParts.minutesOfDay % SLOT_DURATION_MINUTES !== 0
+  ) {
+    throw new BadRequestException(
+      'Booking start and end times must align to 30-minute boundaries',
+    );
   }
 
   const segments: TimeInterval[] = [];
-  for (let i = 0; i < slotCount; i += 1) {
-    const segStart = new Date(startAt.getTime() + i * SLOT_DURATION_MINUTES * 60_000);
-    const segEnd = new Date(segStart.getTime() + SLOT_DURATION_MINUTES * 60_000);
-    segments.push({ startAt: segStart, endAt: segEnd });
+
+  for (let index = 0; index < slotCount; index += 1) {
+    const segmentStart = new Date(
+      startAt.getTime() +
+        index * SLOT_DURATION_MINUTES * 60_000,
+    );
+
+    const segmentEnd = new Date(
+      segmentStart.getTime() + SLOT_DURATION_MINUTES * 60_000,
+    );
+
+    segments.push({
+      startAt: segmentStart,
+      endAt: segmentEnd,
+    });
   }
+
   return segments;
 }
 
 /**
- * Calculates total server-side price across one or more hourly segments.
+ * Tính tổng tiền theo từng khoảng giá.
+ *
+ * Giá mỗi khung là giá theo giờ, vì vậy tiền của từng phần được tính:
+ * pricePerHour * số phút sử dụng / 60.
+ *
+ * openingHours được giữ tùy chọn để tương thích với service cũ,
+ * nhưng không còn được dùng để từ chối booking.
  */
 export function calculateBookingTotalPrice(params: {
   segments: ReadonlyArray<TimeInterval>;
-  openingHours: ReadonlyArray<OpeningHourWindow>;
+  openingHours?: ReadonlyArray<OpeningHourWindow>;
   pricingRules: ReadonlyArray<PricingRuleWindow>;
   offsetMinutes?: number;
 }): {
@@ -460,46 +728,77 @@ export function calculateBookingTotalPrice(params: {
 } {
   const {
     segments,
-    openingHours,
     pricingRules,
     offsetMinutes = VN_TIMEZONE_OFFSET_MINUTES,
   } = params;
 
-  const breakdown = segments.map((segment) => {
-    const startParts = extractLocalCalendarParts(segment.startAt, offsetMinutes);
-    const endParts = extractLocalCalendarParts(segment.endAt, offsetMinutes);
-    const endMinutes =
-      endParts.date !== startParts.date ? 24 * 60 : endParts.minutesOfDay;
+  if (segments.length === 0) {
+    throw new BadRequestException(
+      'At least one booking segment is required',
+    );
+  }
 
-    const dayOpening = resolveDayOpeningWindow(startParts.weekday, openingHours);
-    if (dayOpening.isClosed || !dayOpening.opensAt || !dayOpening.closesAt) {
-      throw new BadRequestException('Selected venue is closed on this weekday');
-    }
+  const breakdown: Array<{
+    startAt: string;
+    endAt: string;
+    price: number;
+    pricingType: PricingType;
+  }> = [];
 
-    const openMinutes = timeToMinutes(dayOpening.opensAt);
-    const closeMinutes = timeToMinutes(dayOpening.closesAt, true);
-    if (startParts.minutesOfDay < openMinutes || endMinutes > closeMinutes) {
+  for (const segment of segments) {
+    if (
+      Number.isNaN(segment.startAt.getTime()) ||
+      Number.isNaN(segment.endAt.getTime()) ||
+      segment.startAt.getTime() >= segment.endAt.getTime()
+    ) {
       throw new BadRequestException(
-        `Selected slot ${minutesToTime(startParts.minutesOfDay)}-${minutesToTime(endMinutes)} is outside venue opening hours (${dayOpening.opensAt}-${dayOpening.closesAt})`,
+        'Invalid booking segment',
       );
     }
 
-    const { price, pricingType } = resolveSlotPricing(
-      startParts.minutesOfDay,
-      endMinutes,
-      startParts.weekday,
+    const pricingParts = splitIntervalByPricingRules(
+      segment,
       pricingRules,
+      offsetMinutes,
     );
 
-    return {
-      startAt: segment.startAt.toISOString(),
-      endAt: segment.endAt.toISOString(),
-      price,
-      pricingType,
-    };
-  });
+    for (const part of pricingParts) {
+      const startParts = extractLocalCalendarParts(
+        part.startAt,
+        offsetMinutes,
+      );
+      const endParts = extractLocalCalendarParts(
+        part.endAt,
+        offsetMinutes,
+      );
 
-  const totalPrice = breakdown.reduce((sum, item) => sum + item.price, 0);
+      const pricing = resolveSlotPricing(
+        startParts.minutesOfDay,
+        endParts.minutesOfDay,
+        startParts.weekday,
+        pricingRules,
+      );
+
+      const durationMinutes =
+        (part.endAt.getTime() - part.startAt.getTime()) / 60_000;
+
+      const amount =
+        pricing.price * (durationMinutes / 60);
+
+      breakdown.push({
+        startAt: part.startAt.toISOString(),
+        endAt: part.endAt.toISOString(),
+        price: Math.round(amount * 100) / 100,
+        pricingType: pricing.pricingType,
+      });
+    }
+  }
+
+  const totalPrice = breakdown.reduce(
+    (sum, item) => sum + item.price,
+    0,
+  );
+
   return {
     totalPrice: Math.round(totalPrice * 100) / 100,
     breakdown,
@@ -507,27 +806,38 @@ export function calculateBookingTotalPrice(params: {
 }
 
 /**
- * Resolves either discrete slots[] or a continuous [startAt, endAt) input into validated hourly segments.
+ * Nhận slots[] hoặc startAt/endAt và chuyển thành các slot 30 phút.
+ * Giữ nguyên tên hàm để tương thích với BookingsService.
  */
 export function resolveBookingSegmentsFromInput(input: {
   startAt?: string;
   endAt?: string;
   slots?: ReadonlyArray<{ startAt: string; endAt: string }>;
-}): { startAt: Date; endAt: Date; segments: ReadonlyArray<TimeInterval> } {
+}): {
+  startAt: Date;
+  endAt: Date;
+  segments: ReadonlyArray<TimeInterval>;
+} {
   if (input.slots && input.slots.length > 0) {
     const intervals: TimeInterval[] = input.slots.map((slot) => {
       const startAt = new Date(slot.startAt);
       const endAt = new Date(slot.endAt);
+
       if (
         Number.isNaN(startAt.getTime()) ||
         Number.isNaN(endAt.getTime()) ||
         startAt.getTime() >= endAt.getTime()
       ) {
-        throw new BadRequestException('Each slot must have valid startAt < endAt');
+        throw new BadRequestException(
+          'Each slot must have valid startAt < endAt',
+        );
       }
+
       return { startAt, endAt };
     });
+
     const merged = mergeContiguousSlots(intervals);
+
     return {
       startAt: merged.startAt,
       endAt: merged.endAt,
@@ -538,7 +848,12 @@ export function resolveBookingSegmentsFromInput(input: {
   if (input.startAt && input.endAt) {
     const startAt = new Date(input.startAt);
     const endAt = new Date(input.endAt);
-    const segments = splitIntervalIntoHourlySlots(startAt, endAt);
+
+    const segments = splitIntervalIntoHourlySlots(
+      startAt,
+      endAt,
+    );
+
     return { startAt, endAt, segments };
   }
 
@@ -548,7 +863,7 @@ export function resolveBookingSegmentsFromInput(input: {
 }
 
 /**
- * Enforces cancellation policy based on booking status, actor role, and lead time.
+ * Kiểm tra điều kiện hủy booking.
  */
 export function assertCancellationAllowed(params: {
   status: BookingStatus;
@@ -556,7 +871,12 @@ export function assertCancellationAllowed(params: {
   actorRole: AppRole;
   now?: Date;
 }): void {
-  const { status, startAt, actorRole, now = new Date() } = params;
+  const {
+    status,
+    startAt,
+    actorRole,
+    now = new Date(),
+  } = params;
 
   if (!ACTIVE_BLOCKING_BOOKING_STATUSES.includes(status)) {
     throw new BadRequestException(
@@ -571,7 +891,9 @@ export function assertCancellationAllowed(params: {
   }
 
   if (actorRole === 'CUSTOMER') {
-    const minLeadMs = CANCELLATION_DEADLINE_HOURS * 60 * 60 * 1000;
+    const minLeadMs =
+      CANCELLATION_DEADLINE_HOURS * 60 * 60 * 1000;
+
     if (startAt.getTime() - now.getTime() < minLeadMs) {
       throw new BadRequestException(
         `Customers must cancel at least ${CANCELLATION_DEADLINE_HOURS} hours before start time`,
@@ -581,7 +903,7 @@ export function assertCancellationAllowed(params: {
 }
 
 /**
- * Enforces booking status state-machine transitions and completion timing.
+ * Kiểm tra chuyển trạng thái booking.
  */
 export function assertValidStatusTransition(params: {
   currentStatus: BookingStatus;
@@ -590,7 +912,14 @@ export function assertValidStatusTransition(params: {
   endAt: Date;
   now?: Date;
 }): void {
-  const { currentStatus, nextStatus, startAt, endAt, now = new Date() } = params;
+  const {
+    currentStatus,
+    nextStatus,
+    startAt,
+    endAt,
+    now = new Date(),
+  } = params;
+
   const allowed = BOOKING_STATUS_TRANSITIONS[currentStatus];
 
   if (!allowed.includes(nextStatus)) {

@@ -1,10 +1,15 @@
+
 import { api } from './api';
 import type {
+  MockPaymentResult,
+} from '../types/booking';
+import type {
+  BookingAvailabilityResult,
+  BookingCreationResult,
   BookingRecord,
   BookingSearchFilters,
   BookingStatus,
   CancelBookingPayload,
-  CheckAvailabilityResult,
   CourtAvailabilityGridResponse,
   CreateBookingPayload,
   PaginatedResult,
@@ -30,10 +35,12 @@ export async function searchAvailableVenues(
       ([, value]) => value !== undefined && value !== '',
     ),
   );
+
   const { data } = await api.get<PaginatedResult<SearchVenueMatch>>(
     '/availability/search',
     { params },
   );
+
   return data;
 }
 
@@ -45,6 +52,7 @@ export async function getCourtAvailabilityGrid(
     `/availability/courts/${courtId}/grid`,
     { params },
   );
+
   return data;
 }
 
@@ -56,26 +64,42 @@ export async function getVenueAvailabilityGrid(
     `/availability/venues/${venueId}/grid`,
     { params },
   );
+
   return data;
 }
 
 export async function checkBookingAvailability(
   payload: CreateBookingPayload,
-): Promise<CheckAvailabilityResult> {
-  const { data } = await api.post<CheckAvailabilityResult>(
+): Promise<BookingAvailabilityResult> {
+  const { data } = await api.post<BookingAvailabilityResult>(
     '/bookings/check',
     payload,
   );
+
   return data;
 }
 
 export async function createBooking(
   payload: CreateBookingPayload,
-): Promise<BookingRecord> {
-  const { data } = await api.post<BookingRecord>('/bookings', payload);
+): Promise<BookingCreationResult> {
+  const { data } = await api.post<BookingCreationResult>(
+    '/bookings',
+    payload,
+  );
+
   return data;
 }
+export async function mockBookingPayment(
+  bookingId: string,
+  success: boolean,
+): Promise<MockPaymentResult> {
+  const { data } = await api.post<MockPaymentResult>(
+    `/bookings/${bookingId}/mock-payment`,
+    { success },
+  );
 
+  return data;
+}
 export async function listMyBookings(
   params?: ListBookingsParams,
 ): Promise<PaginatedResult<BookingRecord>> {
@@ -83,6 +107,7 @@ export async function listMyBookings(
     '/bookings/me',
     { params },
   );
+
   return data;
 }
 
@@ -93,11 +118,17 @@ export async function listOwnerBookings(
     '/bookings/owner',
     { params },
   );
+
   return data;
 }
 
-export async function getBookingById(bookingId: string): Promise<BookingRecord> {
-  const { data } = await api.get<BookingRecord>(`/bookings/${bookingId}`);
+export async function getBookingById(
+  bookingId: string,
+): Promise<BookingRecord> {
+  const { data } = await api.get<BookingRecord>(
+    `/bookings/${bookingId}`,
+  );
+
   return data;
 }
 
@@ -109,6 +140,7 @@ export async function cancelBooking(
     `/bookings/${bookingId}/cancel`,
     payload,
   );
+
   return data;
 }
 
@@ -120,5 +152,6 @@ export async function updateBookingStatus(
     `/bookings/${bookingId}/status`,
     payload,
   );
+
   return data;
 }

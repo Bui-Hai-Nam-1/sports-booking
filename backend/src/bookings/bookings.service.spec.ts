@@ -104,21 +104,21 @@ describe('BookingsService', () => {
       ],
     },
     pricingRules: [
-      {
-        type: PricingType.STANDARD,
-        pricePerHour: '200000',
-        weekday: null,
-        startsAt: '06:00',
-        endsAt: '17:00',
-      },
-      {
-        type: PricingType.PEAK,
-        pricePerHour: '350000',
-        weekday: null,
-        startsAt: '17:00',
-        endsAt: '22:00',
-      },
-    ],
+  {
+    type: PricingType.STANDARD,
+    pricePerHour: '200000',
+    weekday: null,
+    startsAt: '06:00',
+    endsAt: '17:00',
+  },
+  {
+    type: PricingType.STANDARD,
+    pricePerHour: '350000',
+    weekday: null,
+    startsAt: '17:00',
+    endsAt: '22:00',
+  },
+],
   };
 
   let prismaMock: ReturnType<typeof createPrismaBookingMock>;
@@ -137,20 +137,28 @@ describe('BookingsService', () => {
     const check = await service.checkSlotAvailability({
       courtId: 'court-1',
       slots: [
-        {
-          startAt: buildDateTimeFromLocal(futureDate, '16:00').toISOString(),
-          endAt: buildDateTimeFromLocal(futureDate, '17:00').toISOString(),
-        },
-        {
-          startAt: buildDateTimeFromLocal(futureDate, '17:00').toISOString(),
-          endAt: buildDateTimeFromLocal(futureDate, '18:00').toISOString(),
-        },
-      ],
+  {
+    startAt: buildDateTimeFromLocal(futureDate, '16:00').toISOString(),
+    endAt: buildDateTimeFromLocal(futureDate, '16:30').toISOString(),
+  },
+  {
+    startAt: buildDateTimeFromLocal(futureDate, '16:30').toISOString(),
+    endAt: buildDateTimeFromLocal(futureDate, '17:00').toISOString(),
+  },
+  {
+    startAt: buildDateTimeFromLocal(futureDate, '17:00').toISOString(),
+    endAt: buildDateTimeFromLocal(futureDate, '17:30').toISOString(),
+  },
+  {
+    startAt: buildDateTimeFromLocal(futureDate, '17:30').toISOString(),
+    endAt: buildDateTimeFromLocal(futureDate, '18:00').toISOString(),
+  },
+],
     });
 
     expect(check.available).toBe(true);
     expect(check.totalPrice).toBe(550000);
-    expect(check.breakdown).toHaveLength(2);
+    expect(check.breakdown).toHaveLength(4);
   });
 
   it('checkSlotAvailability reports unavailable when slot overlaps existing booking', async () => {
@@ -186,15 +194,23 @@ describe('BookingsService', () => {
     const created = await service.createBooking(customer, {
       courtId: 'court-1',
       slots: [
-        {
-          startAt: buildDateTimeFromLocal(futureDate, '16:00').toISOString(),
-          endAt: buildDateTimeFromLocal(futureDate, '17:00').toISOString(),
-        },
-        {
-          startAt: buildDateTimeFromLocal(futureDate, '17:00').toISOString(),
-          endAt: buildDateTimeFromLocal(futureDate, '18:00').toISOString(),
-        },
-      ],
+  {
+    startAt: buildDateTimeFromLocal(futureDate, '16:00').toISOString(),
+    endAt: buildDateTimeFromLocal(futureDate, '16:30').toISOString(),
+  },
+  {
+    startAt: buildDateTimeFromLocal(futureDate, '16:30').toISOString(),
+    endAt: buildDateTimeFromLocal(futureDate, '17:00').toISOString(),
+  },
+  {
+    startAt: buildDateTimeFromLocal(futureDate, '17:00').toISOString(),
+    endAt: buildDateTimeFromLocal(futureDate, '17:30').toISOString(),
+  },
+  {
+    startAt: buildDateTimeFromLocal(futureDate, '17:30').toISOString(),
+    endAt: buildDateTimeFromLocal(futureDate, '18:00').toISOString(),
+  },
+],
       notes: 'Dat san da giao huu',
     });
 
@@ -206,15 +222,16 @@ describe('BookingsService', () => {
     );
     expect(prismaMock.__tx.$executeRaw).toHaveBeenCalled();
     expect(prismaMock.__tx.booking.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          userId: customer.id,
-          courtId: 'court-1',
-          totalPrice: new Prisma.Decimal(550000),
-          status: BookingStatus.PENDING,
-        }),
-      }),
-    );
+  expect.objectContaining({
+    data: expect.objectContaining({
+      userId: customer.id,
+      courtId: 'court-1',
+      totalPrice: new Prisma.Decimal(550000),
+      status: BookingStatus.PENDING,
+    }),
+    include: expect.any(Object),
+  }),
+);
     expect(created.id).toBe('bk-new');
   });
 

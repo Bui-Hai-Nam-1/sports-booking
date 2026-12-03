@@ -46,6 +46,17 @@ export class BookingsController {
     return this.bookingsService.createBooking(user, dto);
   }
 
+  @Post(':bookingId/mock-payment')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('CUSTOMER')
+  mockPayment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('bookingId') bookingId: string,
+    @Body() dto: { success: boolean },
+  ) {
+    return this.bookingsService.mockPayment(user, bookingId, dto);
+  }
+
   @Get('me')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('CUSTOMER', 'OWNER', 'ADMIN')

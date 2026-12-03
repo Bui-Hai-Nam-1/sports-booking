@@ -1,0 +1,180 @@
+.mock-payment-page {
+  min-height: 100vh;
+  padding: 32px 16px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background: #f3f6fb;
+}
+
+.mock-payment-card {
+  width: 100%;
+  max-width: 620px;
+  padding: 28px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+}
+
+.mock-payment-eyebrow {
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.mock-payment-card h1 {
+  margin: 8px 0 20px;
+  font-size: 26px;
+}
+
+.mock-payment-details {
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.mock-payment-details h2 {
+  margin: 0 0 16px;
+  font-size: 18px;
+}
+
+.mock-payment-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid #eef0f3;
+  font-size: 14px;
+}
+
+.mock-payment-row span {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.mock-payment-row strong {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.mock-payment-total {
+  margin-top: 8px;
+  border-bottom: 0;
+  font-size: 16px;
+}
+
+.mock-payment-total strong {
+  color: #2563eb;
+  font-size: 20px;
+}
+
+.mock-payment-status {
+  display: inline-block;
+  padding: 9px 13px;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 14px;
+}
+
+.mock-payment-actions {
+  margin-top: 24px;
+}
+
+.mock-payment-countdown {
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.mock-payment-countdown strong {
+  font-size: 20px;
+}
+
+.mock-payment-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.mock-payment-buttons button {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 9px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mock-payment-buttons button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.mock-payment-success-button {
+  background: #16a34a;
+}
+
+.mock-payment-failure-button {
+  background: #dc2626;
+}
+
+.mock-payment-error {
+  margin-top: 18px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.mock-payment-success-message {
+  margin-top: 18px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.mock-payment-note {
+  margin-top: 20px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.mock-payment-link {
+  display: inline-block;
+  margin-top: 18px;
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mock-payment-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .mock-payment-page {
+    padding: 16px 10px;
+  }
+
+  .mock-payment-card {
+    padding: 20px 16px;
+  }
+
+  .mock-payment-card h1 {
+    font-size: 22px;
+  }
+
+  .mock-payment-row {
+    font-size: 13px;
+  }
+}

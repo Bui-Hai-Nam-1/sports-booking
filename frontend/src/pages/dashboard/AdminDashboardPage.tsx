@@ -1,156 +1,561 @@
-import { useEffect, useState, useCallback } from 'react';
+
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchAdminDashboard } from '../../features/dashboard/api';
-import type { AdminDashboardData } from '../../features/dashboard/api';
+import api from '../../lib/api';
+
+import {
+  fetchAdminDashboard,
+  type AdminDashboardData,
+} from '../../features/dashboard/api';
+
 import { LoadingState } from '../../components/common/LoadingState';
 import { ErrorState } from '../../components/common/ErrorState';
 import { StatusBadge } from '../../components/common/StatusBadge';
 
+import './AdminDashboardPage.css';
+
+interface PendingVenue {
+  id: string;
+  name: string;
+  address: string;
+  createdAt: string;
+  owner: {
+    id: string;
+    fullName: string;
+    email: string;
+  };
+}
+
+function formatMoney(value: number | string | null | undefined) {
+  const amount = Number(value ?? 0);
+
+  return new Intl.NumberFormat('vi-VN', {
+    style: 'currency',
+    currency: 'VND',
+    maximumFractionDigits: 0,
+  }).format(Number.isFinite(amount) ? amount : 0);
+}
+
+function formatDate(value: string | null | undefined) {
+  if (!value) return '—';
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return '—';
+
+  return new Intl.DateTimeFormat('vi-VN', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(date);
+}
+
 export function AdminDashboardPage() {
   const [data, setData] = useState<AdminDashboardData | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const [pendingVenues, setPendingVenues] = useState<PendingVenue[]>([]);
+  const [pendingVenuesError, setPendingVenuesError] = useState('');
 
   const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
     try {
-      const res = await fetchAdminDashboard();
-      setData(res);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Không thể tải dashboard quản trị viên');
+      setLoading(true);
+      setError('');
+      setPendingVenuesError('');
+
+      const [dashboardResult, venuesResult] = await Promise.allSettled([
+        fetchAdminDashboard(),
+        api.get<PendingVenue[]>('/venues/pending'),
+      ]);
+
+      if (dashboardResult.status === 'fulfilled') {
+        setData(dashboardResult.value);
+      } else {
+        throw dashboardResult.reason;
+      }
+
+      if (venuesResult.status === 'fulfilled') {
+        setPendingVenues(venuesResult.value.data);
+      } else {
+        console.error(
+          'Không thể tải danh sách sân chờ duyệt:',
+          venuesResult.reason,
+        );
+
+        setPendingVenuesError(
+          'Không thể tải danh sách sân chờ duyệt.',
+        );
+      }
+    } catch (err) {
+      console.error('Không thể tải Admin Dashboard:', err);
+      setError('Không thể tải dữ liệu tổng quan. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
+  if (loading) {
+    return (
+      <main className="admin-overview-page">
+        <LoadingState />
+      </main>
+    );
+  }
+
+  if (error) {
+    return (
+      <main className="admin-overview-page">
+        <ErrorState message={error} />
+
+        <button
+          type="button"
+          className="admin-overview-retry"
+          onClick={() => void loadData()}
+        >
+          Thử tải lại
+        </button>
+      </main>
+    );
+  }
+
+  if (!data) {
+    return (
+      <main className="admin-overview-page">
+        <div className="admin-overview-empty">
+          Chưa có dữ liệu tổng quan.
+        </div>
+      </main>
+    );
+  }
+
+  // Thống kê toàn hệ thống dành cho Admin
+  const stats = [
+    {
+      label: 'Tổng người dùng',
+      value: (data.totalUsers ?? 0).toLocaleString('vi-VN'),
+      icon: '👥',
+      color: 'blue',
+      description: 'Tài khoản trên hệ thống',
+    },
+    {
+      label: 'Sân chờ duyệt',
+      value: pendingVenues.length.toLocaleString('vi-VN'),
+      icon: '⏳',
+      color: 'orange',
+      description: 'Địa điểm cần Admin phê duyệt',
+    },
+    {
+      label: 'Tổng địa điểm',
+      value: (data.totalVenues ?? 0).toLocaleString('vi-VN'),
+      icon: '🏟️',
+      color: 'purple',
+      description: 'Địa điểm trên toàn hệ thống',
+    },
+    {
+      label: 'Tổng số sân con',
+      value: (data.totalCourts ?? 0).toLocaleString('vi-VN'),
+      icon: '⚽',
+      color: 'teal',
+      description: 'Sân thể thao đang được quản lý',
+    },
+    {
+      label: 'Tổng lượt đặt sân',
+      value: (data.totalBookings ?? 0).toLocaleString('vi-VN'),
+      icon: '📅',
+      color: 'green',
+      description: 'Tất cả lượt đặt trên hệ thống',
+    },
+    {
+      label: 'Đặt sân hoàn tất',
+      value: (data.completedBookings ?? 0).toLocaleString('vi-VN'),
+      icon: '✅',
+      color: 'cyan',
+      description: 'Các lượt đặt đã hoàn thành',
+    },
+    {
+      label: 'Tổng doanh thu',
+      value: formatMoney(data.totalRevenue),
+      icon: '💰',
+      color: 'pink',
+      description: 'Doanh thu toàn hệ thống',
+    },
+    {
+      label: 'Khiếu nại đang mở',
+      value: (data.openComplaints ?? 0).toLocaleString('vi-VN'),
+      icon: '📩',
+      color: 'red',
+      description: 'Cần quản trị viên xử lý',
+    },
+  ];
+
   return (
-    <div className="page-container">
-      <div className="page-header">
+    <main className="admin-overview-page">
+      {/* PAGE HEADER */}
+      <section className="admin-overview-header">
         <div>
-          <h2>Dashboard Quản Trị Hệ Thống (Admin)</h2>
-          <p className="text-muted">Tổng quan toàn bộ hệ thống đặt sân, người dùng và khiếu nại</p>
+          <span className="admin-overview-eyebrow">
+            ADMINISTRATION
+          </span>
+
+          <h1>Tổng quan hệ thống</h1>
+
+          <p>
+            Theo dõi người dùng, địa điểm, hoạt động đặt sân
+            và tình hình vận hành toàn nền tảng.
+          </p>
         </div>
 
-        <div>
-          <Link to="/reports/revenue" className="btn btn-outline btn-sm">
-            Xem báo cáo doanh thu toàn hệ thống &rarr;
+        <button
+          type="button"
+          className="admin-overview-refresh"
+          onClick={() => void loadData()}
+        >
+          <span>↻</span>
+          Làm mới dữ liệu
+        </button>
+      </section>
+
+      {/* STATISTICS */}
+      <section className="admin-overview-stats">
+        {stats.map((stat) => (
+          <article
+            className="admin-overview-stat-card"
+            key={stat.label}
+          >
+            <div className="admin-overview-stat-top">
+              <span className="admin-overview-stat-label">
+                {stat.label}
+              </span>
+
+              <span
+                className={`admin-overview-stat-icon ${stat.color}`}
+              >
+                {stat.icon}
+              </span>
+            </div>
+
+            <strong className="admin-overview-stat-value">
+              {stat.value}
+            </strong>
+
+            <p>{stat.description}</p>
+          </article>
+        ))}
+      </section>
+
+      {/* QUICK LINKS */}
+      <section className="admin-overview-quick-links">
+        <Link
+          to="/reports/revenue"
+          className="admin-overview-link-card"
+        >
+          <span className="admin-overview-link-icon revenue">
+            📊
+          </span>
+
+          <span className="admin-overview-link-content">
+            <strong>Báo cáo doanh thu</strong>
+            <small>
+              Xem thống kê doanh thu toàn hệ thống
+            </small>
+          </span>
+
+          <span className="admin-overview-arrow">→</span>
+        </Link>
+
+        <Link
+          to="/admin/complaints"
+          className="admin-overview-link-card"
+        >
+          <span className="admin-overview-link-icon complaint">
+            📨
+          </span>
+
+          <span className="admin-overview-link-content">
+            <strong>Quản lý khiếu nại</strong>
+            <small>
+              Kiểm tra và xử lý phản ánh từ người dùng
+            </small>
+          </span>
+
+          <span className="admin-overview-arrow">→</span>
+        </Link>
+      </section>
+
+      {/* PENDING VENUES */}
+      <section className="admin-overview-panel">
+        <div className="admin-overview-panel-header">
+          <div>
+            <div className="admin-overview-panel-title">
+              <span className="admin-overview-section-icon orange">
+                🏟️
+              </span>
+
+              <h2>Sân đang chờ duyệt</h2>
+            </div>
+
+            <p>
+              Có {pendingVenues.length} địa điểm đang chờ
+              quản trị viên phê duyệt.
+            </p>
+          </div>
+
+          <Link
+            to="/admin/venues/pending"
+            className="admin-overview-view-all"
+          >
+            Xem tất cả →
           </Link>
         </div>
-      </div>
 
-      {loading && <LoadingState message="Đang tải dữ liệu toàn hệ thống..." />}
-      {error && <ErrorState message={error} onRetry={loadData} />}
+        {pendingVenuesError ? (
+          <div className="admin-overview-error">
+            <span>{pendingVenuesError}</span>
 
-      {data && !loading && (
-        <>
-          <div className="kpi-grid">
-            <div className="kpi-card">
-              <span className="kpi-title">Tổng người dùng</span>
-              <span className="kpi-value text-primary">{data.totalUsers}</span>
-              <span className="kpi-sub text-muted">Khách, chủ sân, admin</span>
+            <button
+              type="button"
+              onClick={() => void loadData()}
+            >
+              Thử lại
+            </button>
+          </div>
+        ) : (
+          <div className="admin-overview-table-wrap">
+            <table className="admin-overview-table">
+              <thead>
+                <tr>
+                  <th>Tên địa điểm</th>
+                  <th>Địa chỉ</th>
+                  <th>Chủ sân</th>
+                  <th>Email</th>
+                  <th>Ngày gửi</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {pendingVenues.length > 0 ? (
+                  pendingVenues.slice(0, 5).map((venue) => (
+                    <tr key={venue.id}>
+                      <td>
+                        <strong className="admin-overview-venue-name">
+                          {venue.name}
+                        </strong>
+                      </td>
+
+                      <td>
+                        <span className="admin-overview-address">
+                          {venue.address || '—'}
+                        </span>
+                      </td>
+
+                      <td>
+                        {venue.owner?.fullName ?? '—'}
+                      </td>
+
+                      <td>
+                        {venue.owner?.email ?? '—'}
+                      </td>
+
+                      <td>{formatDate(venue.createdAt)}</td>
+
+                      <td>
+                        <Link
+                          to="/admin/venues/pending"
+                          className="admin-overview-review-link"
+                        >
+                          Xem và duyệt →
+                        </Link>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="admin-overview-no-data"
+                    >
+                      <span>🎉</span>
+                      <p>
+                        Hiện không có địa điểm nào đang chờ duyệt.
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* RECENT BOOKINGS AND COMPLAINTS */}
+      <section className="admin-overview-content-grid">
+        {/* RECENT BOOKINGS */}
+        <article className="admin-overview-panel">
+          <div className="admin-overview-panel-header">
+            <div>
+              <div className="admin-overview-panel-title">
+                <span className="admin-overview-section-icon blue">
+                  📅
+                </span>
+
+                <h2>Đặt sân gần đây</h2>
+              </div>
+
+              <p>
+                Các lượt đặt sân mới nhất trên hệ thống
+              </p>
             </div>
 
-            <div className="kpi-card">
-              <span className="kpi-title">Cụm sân / Sân thể thao</span>
-              <span className="kpi-value">
-                {data.totalVenues} <span className="text-sm text-muted">cụm</span> / {data.totalCourts} <span className="text-sm text-muted">sân</span>
-              </span>
-              <span className="kpi-sub text-muted">Quy mô toàn mạng lưới</span>
-            </div>
-
-            <div className="kpi-card">
-              <span className="kpi-title">Tổng đơn đặt toàn sàn</span>
-              <span className="kpi-value">{data.totalBookings}</span>
-              <span className="kpi-sub text-muted">{data.completedBookings} đơn hoàn thành</span>
-            </div>
-
-            <div className="kpi-card highlight-primary">
-              <span className="kpi-title">Tổng giá trị đơn hoàn thành</span>
-              <span className="kpi-value text-primary">
-                {Number(data.totalRevenue).toLocaleString('vi-VN')} đ
-              </span>
-              <span className="kpi-sub text-muted">Doanh thu giao dịch thành công</span>
-            </div>
-
-            <div className="kpi-card highlight-warning">
-              <span className="kpi-title">Khiếu nại chưa xử lý</span>
-              <span className="kpi-value text-warning">{data.openComplaints}</span>
-              <Link to="/admin/complaints" className="kpi-link">
-                Xử lý khiếu nại &rarr;
-              </Link>
-            </div>
+            <Link
+              to="/admin/bookings"
+              className="admin-overview-view-all"
+            >
+              Xem thêm →
+            </Link>
           </div>
 
-          <div className="dashboard-grid-2">
-            {/* Recent Bookings */}
-            <div className="dashboard-section">
-              <h3>Đơn đặt sân mới nhất</h3>
-              <div className="table-container">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Khách hàng</th>
-                      <th>Sân</th>
-                      <th>Thời gian</th>
-                      <th>Trạng thái</th>
+          <div className="admin-overview-table-wrap">
+            <table className="admin-overview-table">
+              <thead>
+                <tr>
+                  <th>Mã đặt sân</th>
+                  <th>Khách hàng</th>
+                  <th>Sân</th>
+                  <th>Ngày tạo</th>
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {(data.recentBookings ?? []).length > 0 ? (
+                  data.recentBookings.map((booking) => (
+                    <tr key={booking.id}>
+                      <td className="admin-overview-id">
+                        #{booking.id}
+                      </td>
+
+                      <td>
+                        {booking.user?.fullName ?? 'Khách hàng'}
+                      </td>
+
+                      <td>
+                        {booking.court?.name ?? '—'}
+                      </td>
+
+                      <td>{formatDate(booking.createdAt)}</td>
+
+                      <td>
+                        <StatusBadge
+                          status={booking.status}
+                          type="booking"
+                        />
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {data.recentBookings.length === 0 ? (
-                      <tr><td colSpan={4} className="text-center">Chưa có đơn đặt nào</td></tr>
-                    ) : (
-                      data.recentBookings.map((b) => (
-                        <tr key={b.id}>
-                          <td>{b.user?.fullName}</td>
-                          <td>{b.court?.name}</td>
-                          <td>{new Date(b.createdAt).toLocaleDateString('vi-VN')}</td>
-                          <td><StatusBadge status={b.status} type="booking" /></td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                  ))
+                ) : (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="admin-overview-no-data"
+                    >
+                      Chưa có lượt đặt sân nào.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        {/* RECENT COMPLAINTS */}
+        <article className="admin-overview-panel">
+          <div className="admin-overview-panel-header">
+            <div>
+              <div className="admin-overview-panel-title">
+                <span className="admin-overview-section-icon red">
+                  📨
+                </span>
+
+                <h2>Khiếu nại gần đây</h2>
               </div>
+
+              <p>
+                Các phản ánh mới nhất từ người dùng
+              </p>
             </div>
 
-            {/* Recent Complaints */}
-            <div className="dashboard-section">
-              <h3>Khiếu nại mới nhận</h3>
-              <div className="table-container">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Người khiếu nại</th>
-                      <th>Tiêu đề</th>
-                      <th>Thời gian</th>
-                      <th>Trạng thái</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.recentComplaints.length === 0 ? (
-                      <tr><td colSpan={4} className="text-center">Chưa có khiếu nại nào</td></tr>
-                    ) : (
-                      data.recentComplaints.map((c) => (
-                        <tr key={c.id}>
-                          <td>{c.complainant?.fullName}</td>
-                          <td>{c.subject}</td>
-                          <td>{new Date(c.createdAt).toLocaleDateString('vi-VN')}</td>
-                          <td><StatusBadge status={c.status} type="complaint" /></td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <Link
+              to="/admin/complaints"
+              className="admin-overview-view-all"
+            >
+              Xem thêm →
+            </Link>
           </div>
-        </>
-      )}
-    </div>
+
+          <div className="admin-overview-table-wrap">
+            <table className="admin-overview-table">
+              <thead>
+                <tr>
+                  <th>Mã</th>
+                  <th>Người gửi</th>
+                  <th>Tiêu đề</th>
+                  <th>Ngày gửi</th>
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {(data.recentComplaints ?? []).length > 0 ? (
+                  data.recentComplaints.map((complaint) => (
+                    <tr key={complaint.id}>
+                      <td className="admin-overview-id">
+                        #{complaint.id}
+                      </td>
+
+                      <td>
+                        {complaint.complainant?.fullName ??
+                          'Người dùng'}
+                      </td>
+
+                      <td>
+                        {complaint.subject ?? '—'}
+                      </td>
+
+                      <td>{formatDate(complaint.createdAt)}</td>
+
+                      <td>
+                        <StatusBadge
+                          status={complaint.status}
+                          type="complaint"
+                        />
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="admin-overview-no-data"
+                    >
+                      Chưa có khiếu nại nào.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      {/* FOOTER */}
+      <footer className="admin-overview-footer">
+        Hệ thống quản trị đặt sân thể thao
+      </footer>
+    </main>
   );
 }

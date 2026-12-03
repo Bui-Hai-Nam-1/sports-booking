@@ -1,0 +1,139 @@
+
+.complaint-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.complaint-modal-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 15px;
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  border-radius: 12px;
+}
+
+.complaint-modal-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  background: #dbeafe;
+  border-radius: 10px;
+  font-size: 19px;
+}
+
+.complaint-modal-intro strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #1e40af;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.complaint-modal-intro p {
+  margin: 0;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.complaint-form .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.complaint-form .form-label {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.complaint-form .form-input,
+.complaint-form .form-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 13px;
+  color: #1e293b;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  outline: none;
+  font-family: inherit;
+  font-size: 13px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.complaint-form .form-input:focus,
+.complaint-form .form-textarea:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.complaint-form .form-input:disabled,
+.complaint-form .form-textarea:disabled {
+  background: #f1f5f9;
+  cursor: not-allowed;
+}
+
+.complaint-form .form-textarea {
+  min-height: 130px;
+  resize: vertical;
+  line-height: 1.7;
+}
+
+.complaint-form-helper {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.complaint-form-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.complaint-form-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+}
+
+.complaint-form-note > span {
+  flex-shrink: 0;
+}
+
+.complaint-form-note p {
+  margin: 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.complaint-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 480px) {
+  .complaint-modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .complaint-modal-actions > * {
+    width: 100%;
+  }
+}

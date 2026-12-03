@@ -8,7 +8,7 @@ import { DataTable } from '../../components/common/DataTable';
 import type { Column } from '../../components/common/DataTable';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { ErrorState } from '../../components/common/ErrorState';
-
+import './MyBookingsPage.css';
 export function MyBookingsPage() {
   const {
     items,
@@ -104,7 +104,7 @@ export function MyBookingsPage() {
   }
 
   return (
-    <div className="page-container">
+    <div className="page-container my-bookings-page">
       <div className="page-header">
         <div>
           <h2>Lịch sử đặt sân của tôi</h2>

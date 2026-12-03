@@ -268,3 +268,30 @@ export function isValidTimeInterval(value: unknown): value is TimeInterval {
     value.startAt.getTime() < value.endAt.getTime()
   );
 }
+
+export interface MultiCourtBookingItem {
+  courtId: string;
+  slots: Array<{
+    startAt: string;
+    endAt: string;
+  }>;
+}
+
+export interface CreateMultiCourtBookingPayload {
+  courts: MultiCourtBookingItem[];
+  notes?: string;
+}
+
+export interface MultiCourtBookingResult {
+  id: string;
+  totalPrice: number;
+  bookings: Array<{
+    id: string;
+    courtId: string;
+    startAt: string;
+    endAt: string;
+    totalPrice: number;
+    status: BookingStatus;
+  }>;
+  createdAt: string;
+}

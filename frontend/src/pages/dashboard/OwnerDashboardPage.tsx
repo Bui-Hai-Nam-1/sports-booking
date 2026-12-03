@@ -4,16 +4,22 @@ import { useSelector, useDispatch } from 'react-redux';
 import type { RootState } from '../../store';
 import { setPreset } from '../../store/dashboardFiltersSlice';
 import type { DateRangePreset } from '../../store/dashboardFiltersSlice';
+
 import { fetchOwnerDashboard } from '../../features/dashboard/api';
 import type { OwnerDashboardData } from '../../features/dashboard/api';
+
 import { LoadingState } from '../../components/common/LoadingState';
 import { ErrorState } from '../../components/common/ErrorState';
-import { RatingStars } from '../../components/common/RatingStars';
 import { StatusBadge } from '../../components/common/StatusBadge';
+
+import './OwnerDashboardPage.css';
 
 export function OwnerDashboardPage() {
   const dispatch = useDispatch();
-  const { preset, from, to } = useSelector((state: RootState) => state.dashboardFilters);
+
+  const { preset, from, to, selectedVenueId } = useSelector(
+    (state: RootState) => state.dashboardFilters,
+  );
 
   const [data, setData] = useState<OwnerDashboardData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -22,18 +28,28 @@ export function OwnerDashboardPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
+
     try {
-      const res = await fetchOwnerDashboard({ from, to });
+      const res = await fetchOwnerDashboard({
+        from,
+        to,
+        ...(selectedVenueId ? { venueId: selectedVenueId } : {}),
+      });
+
       setData(res);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Không thể tải số liệu thống kê chủ sân');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể tải số liệu thống kê chủ sân.',
+      );
     } finally {
       setLoading(false);
     }
-  }, [from, to]);
+  }, [from, to, selectedVenueId]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   const presets: { id: DateRangePreset; label: string }[] = [
@@ -44,145 +60,335 @@ export function OwnerDashboardPage() {
   ];
 
   return (
-    <div className="page-container">
-      <div className="page-header">
+    <div className="owner-dashboard">
+      {/* Header */}
+      <div className="owner-dashboard-header">
         <div>
+          <span className="home-eyebrow">OWNER MANAGEMENT</span>
+
           <h2>Dashboard Thống kê Chủ Sân</h2>
-          <p className="text-muted">Tổng quan doanh thu, lượt đặt sân và chất lượng dịch vụ của cụm sân</p>
+
+          <p>
+            Tổng quan doanh thu, lượt đặt sân và tình hình hoạt động
+            của cụm sân.
+          </p>
         </div>
 
-        {/* Date presets filter */}
-        <div className="preset-buttons">
-          {presets.map((p) => (
+        <div className="owner-dashboard-actions">
+          {presets.map((item) => (
             <button
-              key={p.id}
+              key={item.id}
               type="button"
-              className={`btn btn-sm ${preset === p.id ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => dispatch(setPreset(p.id))}
+              className={`btn btn-sm ${
+                preset === item.id ? 'btn-primary' : 'btn-outline'
+              }`}
+              onClick={() => dispatch(setPreset(item.id))}
             >
-              {p.label}
+              {item.label}
             </button>
           ))}
+
           <Link to="/reports/revenue" className="btn btn-outline btn-sm">
-            Chi tiết doanh thu &rarr;
+            Chi tiết doanh thu →
           </Link>
         </div>
       </div>
 
-      {loading && <LoadingState message="Đang cập nhật số liệu dashboard..." />}
-      {error && <ErrorState message={error} onRetry={loadData} />}
+      {/* Quick actions */}
+      <div className="owner-dashboard-quick-actions">
+        <Link to="/owner/venues" className="owner-quick-action">
+          <span className="owner-quick-icon">🏟️</span>
 
-      {data && !loading && (
+          <span>
+            <strong>Quản lý sân</strong>
+            <small>Xem và chỉnh sửa cụm sân</small>
+          </span>
+
+          <span className="owner-quick-arrow">→</span>
+        </Link>
+
+        <Link to="/owner/venues/new" className="owner-quick-action">
+          <span className="owner-quick-icon">＋</span>
+
+          <span>
+            <strong>Đăng ký sân mới</strong>
+            <small>Đưa sân lên hệ thống</small>
+          </span>
+
+          <span className="owner-quick-arrow">→</span>
+        </Link>
+
+        <Link to="/owner/bookings" className="owner-quick-action">
+          <span className="owner-quick-icon">📅</span>
+
+          <span>
+            <strong>Quản lý đặt sân</strong>
+            <small>Xem và xử lý đơn đặt</small>
+          </span>
+
+          <span className="owner-quick-arrow">→</span>
+        </Link>
+
+        <Link to="/reports/revenue" className="owner-quick-action">
+          <span className="owner-quick-icon">📊</span>
+
+          <span>
+            <strong>Báo cáo doanh thu</strong>
+            <small>Theo dõi kết quả kinh doanh</small>
+          </span>
+
+          <span className="owner-quick-arrow">→</span>
+        </Link>
+      </div>
+
+      {/* Loading */}
+      {loading && (
+        <div className="owner-dashboard-loading">
+          <LoadingState message="Đang cập nhật số liệu dashboard..." />
+        </div>
+      )}
+
+      {/* Error */}
+      {error && (
+        <div className="owner-dashboard-error">
+          <ErrorState message={error} onRetry={loadData} />
+        </div>
+      )}
+
+      {/* Dashboard content */}
+      {data && !loading && !error && (
         <>
-          {/* KPI Cards Grid */}
-          <div className="kpi-grid">
-            <div className="kpi-card">
-              <span className="kpi-title">Tổng đơn đặt trong kỳ</span>
-              <span className="kpi-value">{data.totalBookings}</span>
-              <span className="kpi-sub text-muted">Bao gồm mọi trạng thái</span>
+          {/* KPI Cards */}
+          <div className="owner-dashboard-kpi-grid">
+            {/* Total bookings */}
+            <div className="owner-dashboard-kpi">
+              <span className="owner-dashboard-kpi-title">
+                Tổng đơn đặt trong kỳ
+              </span>
+
+              <span className="owner-dashboard-kpi-value">
+                {data.totalBookings}
+              </span>
+
+              <span className="owner-dashboard-kpi-sub">
+                Bao gồm mọi trạng thái
+              </span>
             </div>
 
-            <div className="kpi-card highlight-warning">
-              <span className="kpi-title">Đơn chờ duyệt (PENDING)</span>
-              <span className="kpi-value text-warning">{data.pendingBookings}</span>
-              <Link to="/owner/bookings" className="kpi-link">
-                Xử lý đơn &rarr;
+            {/* Pending bookings */}
+            <div className="owner-dashboard-kpi owner-dashboard-kpi-warning">
+              <span className="owner-dashboard-kpi-title">
+                Đơn chờ duyệt (PENDING)
+              </span>
+
+              <span className="owner-dashboard-kpi-value owner-dashboard-warning">
+                {data.pendingBookings}
+              </span>
+
+              <Link
+                to="/owner/bookings"
+                className="owner-dashboard-kpi-link"
+              >
+                Xử lý đơn →
               </Link>
             </div>
 
-            <div className="kpi-card highlight-success">
-              <span className="kpi-title">Đơn hoàn thành (COMPLETED)</span>
-              <span className="kpi-value text-success">{data.completedBookings}</span>
-              <span className="kpi-sub text-muted">Lượt đã sử dụng sân</span>
+            {/* Completed bookings */}
+            <div className="owner-dashboard-kpi owner-dashboard-kpi-success">
+              <span className="owner-dashboard-kpi-title">
+                Đơn hoàn thành (COMPLETED)
+              </span>
+
+              <span className="owner-dashboard-kpi-value owner-dashboard-success">
+                {data.completedBookings}
+              </span>
+
+              <span className="owner-dashboard-kpi-sub">
+                Lượt đã sử dụng sân
+              </span>
             </div>
 
-            <div className="kpi-card highlight-primary">
-              <span className="kpi-title">Doanh thu hoàn thành</span>
-              <span className="kpi-value text-primary">
+            {/* Revenue */}
+            <div className="owner-dashboard-kpi owner-dashboard-kpi-primary">
+              <span className="owner-dashboard-kpi-title">
+                Doanh thu thực thu
+              </span>
+
+              <span className="owner-dashboard-kpi-value owner-dashboard-primary">
                 {Number(data.totalRevenue).toLocaleString('vi-VN')} đ
               </span>
-              <span className="kpi-sub text-muted">Chỉ tính đơn COMPLETED</span>
-            </div>
 
-            <div className="kpi-card">
-              <span className="kpi-title">Điểm đánh giá trung bình</span>
-              <div className="kpi-rating-row">
-                <span className="kpi-value">{data.averageRating.toFixed(1)}</span>
-                <RatingStars value={Math.round(data.averageRating)} readOnly size="sm" />
-              </div>
-              <span className="kpi-sub text-muted">{data.totalReviews} lượt đánh giá</span>
+              <span className="owner-dashboard-kpi-sub">
+                Thanh toán thành công trừ hoàn tiền hoàn tất
+              </span>
             </div>
           </div>
 
-          {/* Court breakdown table */}
-          <div className="dashboard-section">
-            <div className="section-header">
-              <h3>Thống kê chi tiết theo từng sân</h3>
+          {/* Court statistics */}
+<section className="owner-dashboard-section">
+  <div className="owner-dashboard-section-header">
+    <div>
+      <h3>Thống kê chi tiết theo từng sân</h3>
+      <p className="owner-dashboard-section-description">
+        Tổng hợp lượt đặt hoàn thành và doanh thu của từng sân trong kỳ.
+      </p>
+    </div>
+
+    <span className="owner-dashboard-count">
+      {data.courtStats.length} sân
+    </span>
+  </div>
+
+  <div className="owner-dashboard-table-wrapper">
+    <table className="owner-dashboard-table owner-court-table">
+      <thead>
+        <tr>
+          <th className="owner-col-index">#</th>
+          <th>Thông tin sân</th>
+          <th>Cụm sân</th>
+          <th>Môn thể thao</th>
+          <th className="owner-col-right">Lượt hoàn thành</th>
+          <th className="owner-col-right">Doanh thu</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {data.courtStats.length === 0 ? (
+          <tr>
+            <td colSpan={6} className="owner-dashboard-empty">
+              Chưa có dữ liệu thống kê sân trong kỳ này.
+            </td>
+          </tr>
+        ) : (
+          data.courtStats.map((court, index) => (
+            <tr key={court.courtId}>
+              <td className="owner-col-index">
+                {String(index + 1).padStart(2, '0')}
+              </td>
+
+              <td>
+                <div className="owner-court-info">
+                  <div className="owner-court-icon">🏟️</div>
+                  <div>
+                    <strong>{court.courtName}</strong>
+                    <small>Mã sân: {court.courtId}</small>
+                  </div>
+                </div>
+              </td>
+
+              <td>
+                <span className="owner-venue-name">
+                  {court.venueName}
+                </span>
+              </td>
+
+              <td>
+                <span className="owner-sport-badge">
+                  {court.sportType}
+                </span>
+              </td>
+
+              <td className="owner-col-right">
+                <span className="owner-booking-count">
+                  {court.completedBookingsCount} lượt
+                </span>
+              </td>
+
+              <td className="owner-col-right">
+                <strong className="owner-dashboard-price">
+                  {Number(court.revenue).toLocaleString('vi-VN')} đ
+                </strong>
+              </td>
+            </tr>
+          ))
+        )}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+          {/* Recent bookings */}
+<section className="owner-dashboard-section">
+  <div className="owner-dashboard-section-header">
+    <div>
+      <h3>Đơn đặt sân gần đây</h3>
+      <p className="owner-dashboard-section-description">
+        Theo dõi những đơn đặt sân mới nhất trong hệ thống.
+      </p>
+    </div>
+
+    <Link
+      to="/owner/bookings"
+      className="owner-dashboard-view-all"
+    >
+      Xem tất cả đơn
+      <span>→</span>
+    </Link>
+  </div>
+
+  {data.recentBookings.length === 0 ? (
+    <div className="owner-booking-empty">
+      <div className="owner-booking-empty-icon">📅</div>
+      <strong>Chưa có đơn đặt sân</strong>
+      <p>Các đơn đặt sân mới sẽ được hiển thị tại đây.</p>
+    </div>
+  ) : (
+    <div className="owner-recent-bookings">
+      {data.recentBookings.map((booking, index) => (
+        <div className="owner-recent-booking" key={booking.id}>
+          <div className="owner-booking-number">
+            {String(index + 1).padStart(2, '0')}
+          </div>
+
+          <div className="owner-booking-customer">
+            <div className="owner-booking-avatar">
+              {(booking.user?.fullName || 'K').charAt(0).toUpperCase()}
             </div>
-            <div className="table-container">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Tên sân</th>
-                    <th>Cụm sân</th>
-                    <th>Môn thể thao</th>
-                    <th style={{ textAlign: 'right' }}>Số đơn hoàn thành</th>
-                    <th style={{ textAlign: 'right' }}>Doanh thu ghi nhận</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.courtStats.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} style={{ textAlign: 'center', padding: '1.5rem' }}>
-                        Chưa có sân nào phát sinh đơn hoàn thành trong khoảng thời gian này.
-                      </td>
-                    </tr>
-                  ) : (
-                    data.courtStats.map((c) => (
-                      <tr key={c.courtId}>
-                        <td><strong>{c.courtName}</strong></td>
-                        <td>{c.venueName}</td>
-                        <td>{c.sportType}</td>
-                        <td style={{ textAlign: 'right' }}>{c.completedBookingsCount}</td>
-                        <td style={{ textAlign: 'right' }} className="price-tag font-bold">
-                          {Number(c.revenue).toLocaleString('vi-VN')} đ
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+
+            <div className="owner-booking-customer-info">
+              <strong>
+                {booking.user?.fullName || 'Khách hàng'}
+              </strong>
+              <small>
+                Mã đơn: {booking.id}
+              </small>
             </div>
           </div>
 
-          {/* Recent Bookings */}
-          {data.recentBookings.length > 0 && (
-            <div className="dashboard-section">
-              <h3>Đơn đặt sân gần đây</h3>
-              <div className="table-container">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Khách hàng</th>
-                      <th>Sân</th>
-                      <th>Ngày đặt</th>
-                      <th>Trạng thái</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.recentBookings.map((b) => (
-                      <tr key={b.id}>
-                        <td>{b.user?.fullName}</td>
-                        <td>{b.court?.name}</td>
-                        <td>{new Date(b.createdAt).toLocaleString('vi-VN')}</td>
-                        <td><StatusBadge status={b.status} type="booking" /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+          <div className="owner-booking-court">
+            <span className="owner-booking-label">Sân đặt</span>
+            <strong>
+              {booking.court?.name || 'Chưa xác định'}
+            </strong>
+          </div>
+
+          <div className="owner-booking-date">
+            <span className="owner-booking-label">Thời gian tạo đơn</span>
+            <strong>
+              {new Date(booking.createdAt).toLocaleDateString('vi-VN')}
+            </strong>
+            <small>
+              {new Date(booking.createdAt).toLocaleTimeString(
+                'vi-VN',
+                {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                },
+              )}
+            </small>
+          </div>
+
+          <div className="owner-booking-status">
+            <StatusBadge
+              status={booking.status}
+              type="booking"
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  )}
+</section>
         </>
       )}
     </div>

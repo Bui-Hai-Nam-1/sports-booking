@@ -1,3 +1,4 @@
+
 export type BookingStatus =
   | 'PENDING'
   | 'CONFIRMED'
@@ -5,7 +6,6 @@ export type BookingStatus =
   | 'CANCELLED'
   | 'REJECTED';
 
-export type PricingType = 'STANDARD' | 'WEEKEND' | 'PEAK';
 
 export type SlotStatus =
   | 'AVAILABLE'
@@ -52,7 +52,6 @@ export interface AvailabilitySlot {
   endAt: string;
   status: SlotStatus;
   price: number;
-  pricingType: PricingType;
   isBooked: boolean;
   isMaintenance: boolean;
   maintenanceReason?: string;
@@ -151,6 +150,7 @@ export interface BookingRecord {
   courtId: string;
   createdAt: string;
   updatedAt: string;
+  expiresAt?: string | null;
   court: {
     id: string;
     name: string;
@@ -170,13 +170,13 @@ export interface BookingRecord {
     fullName: string;
     email: string;
   };
+  bookingOrder?: BookingOrderRecord | null;
 }
 
 export interface SlotBreakdownItem {
   startAt: string;
   endAt: string;
   price: number;
-  pricingType: PricingType;
 }
 
 export interface CheckAvailabilityResult {
@@ -187,6 +187,17 @@ export interface CheckAvailabilityResult {
   endAt: string;
   totalPrice: number;
   breakdown: ReadonlyArray<SlotBreakdownItem>;
+  hasPendingOverlap?: boolean;
+  pendingWarning?: string | null;
+}
+
+export interface MultiCourtCheckAvailabilityResult {
+  available: boolean;
+  reason: string | null;
+  totalPrice: number;
+  courts: ReadonlyArray<CheckAvailabilityResult>;
+  hasPendingOverlap?: boolean;
+  pendingWarning?: string | null;
 }
 
 export interface BookingSlotInput {
@@ -194,13 +205,43 @@ export interface BookingSlotInput {
   endAt: string;
 }
 
-export interface CreateBookingPayload {
+export interface CourtBookingSelection {
+  courtId: string;
+  slots: ReadonlyArray<BookingSlotInput>;
+}
+
+export interface SingleCourtCreateBookingPayload {
   courtId: string;
   slots?: ReadonlyArray<BookingSlotInput>;
   startAt?: string;
   endAt?: string;
   notes?: string;
 }
+
+export interface MultiCourtCreateBookingPayload {
+  courts: ReadonlyArray<CourtBookingSelection>;
+  notes?: string;
+}
+
+export type CreateBookingPayload =
+  | SingleCourtCreateBookingPayload
+  | MultiCourtCreateBookingPayload;
+
+export interface BookingOrderRecord {
+  id: string;
+  totalPrice: string | number;
+  createdAt: string;
+  updatedAt: string;
+  bookings: ReadonlyArray<BookingRecord>;
+}
+
+export type BookingCreationResult =
+  | BookingRecord
+  | BookingOrderRecord;
+
+export type BookingAvailabilityResult =
+  | CheckAvailabilityResult
+  | MultiCourtCheckAvailabilityResult;
 
 export interface CancelBookingPayload {
   reason: string;
@@ -230,8 +271,12 @@ export type BookingSummaryCard = Readonly<
   >
 >;
 
-export type BookingCreateDraft = Omit<CreateBookingPayload, 'courtId'> & {
+export type BookingCreateDraft = {
   courtId: string | null;
+  slots?: ReadonlyArray<BookingSlotInput>;
+  startAt?: string;
+  endAt?: string;
+  notes?: string;
 };
 
 export type SlotStatusStyleMap = Readonly<
@@ -256,9 +301,6 @@ export class ApiClientError extends Error {
   }
 }
 
-/**
- * Type guard checking whether a runtime value is a valid BookingStatus.
- */
 export function isBookingStatus(value: unknown): value is BookingStatus {
   return (
     typeof value === 'string' &&
@@ -266,9 +308,6 @@ export function isBookingStatus(value: unknown): value is BookingStatus {
   );
 }
 
-/**
- * Type guard checking whether a runtime value is a valid availability SlotStatus.
- */
 export function isSlotStatus(value: unknown): value is SlotStatus {
   return (
     typeof value === 'string' &&
@@ -276,9 +315,6 @@ export function isSlotStatus(value: unknown): value is SlotStatus {
   );
 }
 
-/**
- * Type guard checking whether an API payload follows the backend { success: true, data } envelope.
- */
 export function isApiEnvelope<T>(
   value: unknown,
 ): value is { success: true; data: T } {
@@ -291,25 +327,23 @@ export function isApiEnvelope<T>(
   );
 }
 
-/**
- * Type guard narrowing unknown caught values to ApiClientError.
- */
 export function isApiClientError(error: unknown): error is ApiClientError {
   return error instanceof ApiClientError;
 }
 
-/**
- * Type guard ensuring an array of slots forms a contiguous non-empty sequence without gaps.
- */
 export function areSlotsContiguous<
   TSlot extends { startAt: string; endAt: string },
 >(slots: ReadonlyArray<TSlot>): boolean {
   if (slots.length === 0) {
     return false;
   }
+
   const sorted = [...slots].sort(
-    (a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime(),
+    (a, b) =>
+      new Date(a.startAt).getTime() -
+      new Date(b.startAt).getTime(),
   );
+
   for (let i = 1; i < sorted.length; i += 1) {
     if (
       new Date(sorted[i - 1].endAt).getTime() !==
@@ -318,5 +352,12 @@ export function areSlotsContiguous<
       return false;
     }
   }
+
   return true;
+}
+export interface MockPaymentResult {
+  success: boolean;
+  status: BookingStatus;
+  expiresAt?: string | null;
+  message: string;
 }

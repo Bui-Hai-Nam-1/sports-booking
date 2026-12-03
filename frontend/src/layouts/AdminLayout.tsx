@@ -49,6 +49,25 @@ export function AdminLayout() {
             <span>♙</span>
             Quản lý người dùng
           </NavLink>
+          <NavLink
+  to="/admin/closure-requests"
+  className={({ isActive }) =>
+    `sb-admin-nav-link ${isActive ? 'active' : ''}`
+  }
+>
+  <span>▣</span>
+  Yêu cầu đóng sân
+</NavLink>
+
+<NavLink
+  to="/admin/refunds"
+  className={({ isActive }) =>
+    `sb-admin-nav-link ${isActive ? 'active' : ''}`
+  }
+>
+  <span>₫</span>
+  Quản lý hoàn tiền
+</NavLink>
         </nav>
 
         <div className="sb-admin-sidebar-bottom">

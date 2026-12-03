@@ -14,7 +14,7 @@ import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
 import { ErrorState } from '../../components/common/ErrorState';
 import { useMutation } from '../../hooks/useMutation';
-
+import './AdminComplaintsPage.css';
 export function AdminComplaintsPage() {
   const [activeComplaint, setActiveComplaint] = useState<Complaint | null>(null);
   const [newStatus, setNewStatus] = useState<ComplaintStatus>('IN_PROGRESS');
@@ -244,26 +244,28 @@ export function AdminComplaintsPage() {
                 onChange={(e) => setNewStatus(e.target.value as ComplaintStatus)}
               >
                 {activeComplaint.status === 'OPEN' && (
-                  <>
-                    <option value="OPEN">Chờ tiếp nhận (OPEN)</option>
-                    <option value="IN_PROGRESS">Đang xử lý (IN_PROGRESS)</option>
-                    <option value="RESOLVED">Giải quyết xong (RESOLVED)</option>
-                    <option value="REJECTED">Từ chối khiếu nại (REJECTED)</option>
-                  </>
-                )}
-                {activeComplaint.status === 'IN_PROGRESS' && (
-                  <>
-                    <option value="IN_PROGRESS">Đang xử lý (IN_PROGRESS)</option>
-                    <option value="RESOLVED">Giải quyết xong (RESOLVED)</option>
-                    <option value="REJECTED">Từ chối khiếu nại (REJECTED)</option>
-                  </>
-                )}
-                {(activeComplaint.status === 'RESOLVED' ||
-                  activeComplaint.status === 'REJECTED') && (
-                  <option value={activeComplaint.status}>
-                    Đã đóng ({activeComplaint.status})
-                  </option>
-                )}
+  <>
+    <option value="OPEN">Chờ tiếp nhận</option>
+    <option value="IN_PROGRESS">Đang xử lý</option>
+    <option value="RESOLVED">Giải quyết xong</option>
+    <option value="REJECTED">Từ chối khiếu nại</option>
+  </>
+)}
+
+{activeComplaint.status === 'IN_PROGRESS' && (
+  <>
+    <option value="IN_PROGRESS">Đang xử lý</option>
+    <option value="RESOLVED">Giải quyết xong</option>
+    <option value="REJECTED">Từ chối khiếu nại</option>
+  </>
+)}
+
+{(activeComplaint.status === 'RESOLVED' ||
+  activeComplaint.status === 'REJECTED') && (
+  <option value={activeComplaint.status}>
+    {COMPLAINT_STATUS_LABELS[activeComplaint.status]}
+  </option>
+)}
               </select>
             </div>
 

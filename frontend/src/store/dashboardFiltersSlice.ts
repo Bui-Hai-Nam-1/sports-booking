@@ -11,31 +11,65 @@ export interface DashboardFiltersState {
   groupBy: 'day' | 'month';
 }
 
-function getInitialDates(preset: DateRangePreset): { from: string; to: string } {
+
+function getInitialDates(
+  preset: DateRangePreset,
+): { from: string; to: string } {
   const now = new Date();
-  const to = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59).toISOString();
-  let fromDate = new Date();
+
+  // Đầu ngày và cuối ngày theo múi giờ địa phương.
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    0, 0, 0, 0,
+  );
+
+  const endOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    23, 59, 59, 999,
+  );
+
+  let fromDate: Date;
 
   switch (preset) {
     case 'today':
-      fromDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+      fromDate = startOfToday;
       break;
+
     case '7days':
-      fromDate = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000);
-      fromDate.setHours(0, 0, 0, 0);
+      fromDate = new Date(startOfToday);
+      fromDate.setDate(fromDate.getDate() - 6);
       break;
-    case 'thisMonth':
-      fromDate = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
-      break;
+
     case '30days':
+      fromDate = new Date(startOfToday);
+      fromDate.setDate(fromDate.getDate() - 29);
+      break;
+
+    case 'thisMonth':
+      fromDate = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        1,
+        0, 0, 0, 0,
+      );
+      break;
+
     default:
-      fromDate = new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000);
-      fromDate.setHours(0, 0, 0, 0);
+      fromDate = new Date(startOfToday);
+      fromDate.setDate(fromDate.getDate() - 29);
       break;
   }
 
-  return { from: fromDate.toISOString(), to };
+  return {
+    from: fromDate.toISOString(),
+    to: endOfToday.toISOString(),
+  };
 }
+
 
 const initialDates = getInitialDates('30days');
 

@@ -1,5 +1,5 @@
+
 export type VenueStatus = "PENDING" | "APPROVED" | "REJECTED";
-export type PricingType = "STANDARD" | "WEEKEND" | "PEAK";
 
 export interface Court {
   id: string;
@@ -21,6 +21,8 @@ export interface Venue {
   courts?: Court[];
 }
 
+// Giữ type legacy để tương thích dữ liệu/API cũ.
+// Không sử dụng trong giao diện cấu hình mới.
 export interface OpeningHour {
   weekday: number;
   opensAt: string;
@@ -30,9 +32,7 @@ export interface OpeningHour {
 
 export interface PricingRule {
   id: string;
-  type: PricingType;
   pricePerHour: string | number;
-  weekday: number | null;
   startsAt: string;
   endsAt: string;
 }

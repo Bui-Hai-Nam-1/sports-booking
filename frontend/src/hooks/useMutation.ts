@@ -1,30 +1,59 @@
-import { useCallback, useState } from 'react';
 
-export interface Mutation<TInput, TOutput> {
-  execute: (input: TInput) => Promise<TOutput>;
-  error: string | null;
-  pending: boolean;
+import { useCallback, useRef, useState } from 'react';
+
+interface MutationOptions<TOutput, TInput> {
+  mutationFn: (input: TInput) => Promise<TOutput>;
+  onSuccess?: (data: TOutput, input: TInput) => void;
+  onError?: (error: unknown, input: TInput) => void;
 }
 
-export function useMutation<TInput, TOutput>(
-  mutate: (input: TInput) => Promise<TOutput>,
-): Mutation<TInput, TOutput> {
-  const [pending, setPending] = useState(false);
+interface MutationResult<TOutput, TInput> {
+  mutate: (input: TInput) => Promise<TOutput | undefined>;
+  isPending: boolean;
+  error: string | null;
+  result: TOutput | null;
+  reset: () => void;
+}
+
+export function useMutation<TOutput, TInput = void>(
+  options: MutationOptions<TOutput, TInput>,
+): MutationResult<TOutput, TInput> {
+  const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<TOutput | null>(null);
+  const pendingRef = useRef(false);
 
-  const execute = useCallback(async (input: TInput) => {
-    setPending(true);
+  const mutate = useCallback(
+    async (input: TInput): Promise<TOutput | undefined> => {
+      if (pendingRef.current) return undefined;
+
+      pendingRef.current = true;
+      setIsPending(true);
+      setError(null);
+
+      try {
+        const data = await options.mutationFn(input);
+        setResult(data);
+        options.onSuccess?.(data, input);
+        return data;
+      } catch (reason) {
+        const message =
+          reason instanceof Error ? reason.message : 'Thao tác thất bại.';
+        setError(message);
+        options.onError?.(reason, input);
+        throw reason;
+      } finally {
+        pendingRef.current = false;
+        setIsPending(false);
+      }
+    },
+    [options],
+  );
+
+  const reset = useCallback(() => {
     setError(null);
-    try {
-      return await mutate(input);
-    } catch (reason) {
-      const message = reason instanceof Error ? reason.message : 'Thao tác thất bại.';
-      setError(message);
-      throw reason;
-    } finally {
-      setPending(false);
-    }
-  }, [mutate]);
+    setResult(null);
+  }, []);
 
-  return { execute, error, pending };
+  return { mutate, isPending, error, result, reset };
 }

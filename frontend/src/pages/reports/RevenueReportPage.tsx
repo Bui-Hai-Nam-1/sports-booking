@@ -14,6 +14,7 @@ import {
 import type { RevenueReportData } from '../../features/reports/api';
 import { LoadingState } from '../../components/common/LoadingState';
 import { ErrorState } from '../../components/common/ErrorState';
+import './RevenueReportPage.css';
 
 export function RevenueReportPage() {
   const dispatch = useDispatch();
@@ -58,7 +59,7 @@ export function RevenueReportPage() {
     : 1;
 
   return (
-    <div className="page-container">
+    <div className="page-container revenue-report-page">
       <div className="page-header">
         <div>
           <h2>Báo cáo doanh thu {isAdmin ? '(Toàn hệ thống)' : '(Chủ sân)'}</h2>
@@ -149,20 +150,26 @@ export function RevenueReportPage() {
         <>
           {/* Summary Row */}
           <div className="kpi-grid">
-            <div className="kpi-card highlight-primary">
-              <span className="kpi-title">Tổng doanh thu hoàn thành</span>
-              <span className="kpi-value text-primary">
-                {Number(data.totalRevenue).toLocaleString('vi-VN')} {data.currency}
-              </span>
-              <span className="kpi-sub text-muted">Khoảng thời gian đã chọn</span>
-            </div>
+  <div className="kpi-card highlight-primary">
+    <span className="kpi-title">Tổng doanh thu thực thu</span>
+    <span className="kpi-value text-primary">
+      {Number(data.totalRevenue).toLocaleString('vi-VN')} {data.currency}
+    </span>
+    <span className="kpi-sub text-muted">
+      Khoảng thời gian đã chọn
+    </span>
+  </div>
 
-            <div className="kpi-card highlight-success">
-              <span className="kpi-title">Số lượt đặt hoàn thành</span>
-              <span className="kpi-value text-success">{data.totalCompletedBookings}</span>
-              <span className="kpi-sub text-muted">Giao dịch thành công</span>
-            </div>
-          </div>
+  <div className="kpi-card highlight-success">
+    <span className="kpi-title">Số lượt đặt đã thanh toán</span>
+    <span className="kpi-value text-success">
+      {data.totalCompletedBookings}
+    </span>
+    <span className="kpi-sub text-muted">
+      Số lượt đặt thuộc các đơn đã thanh toán
+    </span>
+  </div>
+</div>
 
           {/* Visual Chart Bars */}
           <div className="dashboard-section">
@@ -175,7 +182,9 @@ export function RevenueReportPage() {
                     <div className="chart-bar-tooltip">
                       <strong>{b.period}</strong>
                       <div>{Number(b.revenue).toLocaleString('vi-VN')} đ</div>
-                      <div className="text-muted text-sm">{b.bookingsCount} đơn</div>
+                      <div className="text-muted text-sm">
+                        {b.bookingsCount} lượt đặt
+                      </div>
                     </div>
                     <div
                       className={`chart-bar ${b.revenue > 0 ? 'active' : 'zero'}`}
@@ -189,31 +198,84 @@ export function RevenueReportPage() {
           </div>
 
           {/* Data Table */}
-          <div className="dashboard-section">
-            <h3>Bảng số liệu chi tiết</h3>
-            <div className="table-container">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Kỳ ({groupBy === 'day' ? 'Ngày' : 'Tháng'})</th>
-                    <th style={{ textAlign: 'right' }}>Số đơn hoàn thành</th>
-                    <th style={{ textAlign: 'right' }}>Doanh thu ghi nhận</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.buckets.map((b) => (
-                    <tr key={b.period}>
-                      <td><strong>{b.period}</strong></td>
-                      <td style={{ textAlign: 'right' }}>{b.bookingsCount}</td>
-                      <td style={{ textAlign: 'right' }} className="price-tag font-bold">
-                        {Number(b.revenue).toLocaleString('vi-VN')} đ
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+<div className="dashboard-section revenue-table-section">
+  <div className="revenue-table-header">
+    <div>
+      <h3>Bảng số liệu chi tiết</h3>
+      <p>Thống kê doanh thu và số lượt đặt theo từng kỳ</p>
+    </div>
+
+    <span className="revenue-table-count">
+      {data.buckets.length} kỳ thống kê
+    </span>
+  </div>
+
+  <div className="table-container">
+    <table className="data-table revenue-data-table">
+      <thead>
+        <tr>
+          <th>Kỳ thống kê</th>
+          <th className="text-right">Số lượt đặt</th>
+          <th className="text-right">Doanh thu ghi nhận</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {data.buckets.map((b, index) => (
+          <tr key={b.period}>
+            <td>
+              <div className="period-cell">
+                <span className="period-index">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <strong>{b.period}</strong>
+              </div>
+            </td>
+
+            <td className="text-right">
+              <span className="booking-count">
+                {b.bookingsCount.toLocaleString('vi-VN')}
+                <span> lượt</span>
+              </span>
+            </td>
+
+            <td className="text-right">
+              <span className="revenue-amount">
+                {Number(b.revenue).toLocaleString('vi-VN')} đ
+              </span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+
+      {data.buckets.length > 0 && (
+        <tfoot>
+          <tr>
+            <td><strong>Tổng cộng</strong></td>
+            <td className="text-right">
+              <strong>
+                {data.buckets
+                  .reduce((sum, b) => sum + b.bookingsCount, 0)
+                  .toLocaleString('vi-VN')}
+              </strong>
+            </td>
+            <td className="text-right">
+              <strong className="revenue-total">
+                {Number(data.totalRevenue).toLocaleString('vi-VN')} {data.currency}
+              </strong>
+            </td>
+          </tr>
+        </tfoot>
+      )}
+    </table>
+
+    {data.buckets.length === 0 && (
+      <div className="revenue-table-empty">
+        Chưa có dữ liệu doanh thu trong khoảng thời gian này.
+      </div>
+    )}
+  </div>
+</div>
         </>
       )}
     </div>

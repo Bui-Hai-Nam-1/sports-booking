@@ -50,6 +50,7 @@ export class AuthService {
         fullName: dto.fullName.trim(),
         email,
         password: hashedPassword,
+        role: dto.role ?? 'CUSTOMER',
       },
       select: {
         id: true,

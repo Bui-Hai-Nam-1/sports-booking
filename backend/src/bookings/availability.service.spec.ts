@@ -1,3 +1,4 @@
+
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { BookingStatus, PricingType, VenueStatus } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -122,7 +123,7 @@ describe('AvailabilityService', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('builds multi-day Date x TimeSlot grid for a court', async () => {
+  it('builds multi-day Date x TimeSlot grid for a court using 30-minute columns', async () => {
     const nextDay = '2099-06-16';
     const nextWeekday = extractLocalCalendarParts(
       buildDateTimeFromLocal(nextDay, '00:00'),
@@ -168,16 +169,27 @@ describe('AvailabilityService', () => {
       days: 2,
     });
 
-    expect(grid.matrix.columns).toEqual(['08:00-09:00', '09:00-10:00']);
+    expect(grid.matrix.columns).toHaveLength(32);
+    expect(grid.matrix.columns.slice(4, 8)).toEqual([
+      '08:00-08:30',
+      '08:30-09:00',
+      '09:00-09:30',
+      '09:30-10:00',
+    ]);
     expect(grid.matrix.rows).toHaveLength(2);
-    expect(grid.matrix.rows[0].cells.map((c) => c.status)).toEqual([
+
+    const firstDayCells = grid.matrix.rows[0].cells;
+    expect(firstDayCells.slice(4, 8).map((c) => c.status)).toEqual([
+      'BOOKED',
       'BOOKED',
       'AVAILABLE',
+      'AVAILABLE',
     ]);
-    expect(grid.matrix.rows[1].cells.map((c) => c.status)).toEqual([
-      'CLOSED',
-      'CLOSED',
-    ]);
+
+    // openingHours legacy không còn đóng ngày.
+    expect(grid.matrix.rows[1].cells.some((c) => c.status === 'CLOSED')).toBe(
+      false,
+    );
   });
 
   it('throws NotFoundException when requested court does not exist', async () => {
@@ -227,14 +239,20 @@ describe('AvailabilityService', () => {
       date: futureDate,
     });
 
-    expect(venueGrid.matrix.columns).toEqual(['17:00-18:00', '18:00-19:00']);
-    expect(venueGrid.matrix.rows[0].cells.map((c) => c.status)).toEqual([
-      'AVAILABLE',
-      'AVAILABLE',
+    expect(venueGrid.matrix.columns).toHaveLength(32);
+    expect(venueGrid.matrix.columns.slice(22, 26)).toEqual([
+      '17:00-17:30',
+      '17:30-18:00',
+      '18:00-18:30',
+      '18:30-19:00',
     ]);
-    expect(venueGrid.matrix.rows[1].cells.map((c) => c.status)).toEqual([
-      'AVAILABLE',
-      'MAINTENANCE',
-    ]);
+
+    expect(
+      venueGrid.matrix.rows[0].cells.slice(22, 26).map((c) => c.status),
+    ).toEqual(['AVAILABLE', 'AVAILABLE', 'AVAILABLE', 'AVAILABLE']);
+
+    expect(
+      venueGrid.matrix.rows[1].cells.slice(22, 26).map((c) => c.status),
+    ).toEqual(['AVAILABLE', 'AVAILABLE', 'MAINTENANCE', 'MAINTENANCE']);
   });
 });

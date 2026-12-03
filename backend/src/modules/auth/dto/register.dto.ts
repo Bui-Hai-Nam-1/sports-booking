@@ -4,7 +4,14 @@ import {
   MinLength,
   MaxLength,
   IsString,
+  IsOptional,
+  IsEnum,
 } from 'class-validator';
+
+export enum RegisterRole {
+  CUSTOMER = 'CUSTOMER',
+  OWNER = 'OWNER',
+}
 
 export class RegisterDto {
   @IsString()
@@ -20,4 +27,8 @@ export class RegisterDto {
   @MinLength(8)
   @MaxLength(72)
   password!: string;
+
+  @IsOptional()
+  @IsEnum(RegisterRole)
+  role?: RegisterRole;
 }

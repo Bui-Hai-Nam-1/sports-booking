@@ -1,12 +1,23 @@
-import { IsOptional, IsString } from 'class-validator';
+
+import {
+  IsOptional,
+  IsString,
+  IsDateString,
+} from 'class-validator';
 
 export class DashboardQueryDto {
   @IsOptional()
-  @IsString({ message: 'from phải là chuỗi ngày' })
+  @IsDateString(
+    {},
+    { message: 'from phải là ngày hợp lệ theo định dạng ISO 8601' },
+  )
   from?: string;
 
   @IsOptional()
-  @IsString({ message: 'to phải là chuỗi ngày' })
+  @IsDateString(
+    {},
+    { message: 'to phải là ngày hợp lệ theo định dạng ISO 8601' },
+  )
   to?: string;
 
   @IsOptional()

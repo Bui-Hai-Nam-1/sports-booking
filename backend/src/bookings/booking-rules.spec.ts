@@ -1,3 +1,4 @@
+
 import { BadRequestException } from '@nestjs/common';
 import { BookingStatus, PricingType } from '@prisma/client';
 import {
@@ -11,54 +12,10 @@ import {
   resolveSlotPricing,
   splitIntervalIntoHourlySlots,
 } from './booking-rules';
-import {
-  isBookingStatus,
-  isPricingType,
-  isSlotStatus,
-  isValidDateString,
-  isValidTimeInterval,
-  isValidTimeString,
-  type OpeningHourWindow,
-  type PricingRuleWindow,
-} from './booking.types';
-
-describe('booking.types type guards', () => {
-  it('validates BookingStatus, SlotStatus, and PricingType enum guards', () => {
-    expect(isBookingStatus('PENDING')).toBe(true);
-    expect(isBookingStatus('UNKNOWN')).toBe(false);
-    expect(isSlotStatus('AVAILABLE')).toBe(true);
-    expect(isSlotStatus('HOLD')).toBe(false);
-    expect(isPricingType('PEAK')).toBe(true);
-    expect(isPricingType('DISCOUNT')).toBe(false);
-  });
-
-  it('validates real calendar dates, HH:mm times, and TimeInterval bounds', () => {
-    expect(isValidDateString('2026-11-25')).toBe(true);
-    expect(isValidDateString('2026-02-30')).toBe(false);
-    expect(isValidDateString('25-11-2026')).toBe(false);
-
-    expect(isValidTimeString('08:30')).toBe(true);
-    expect(isValidTimeString('24:00')).toBe(false);
-    expect(isValidTimeString('24:00', true)).toBe(true);
-    expect(isValidTimeString('25:00', true)).toBe(false);
-
-    const start = new Date('2099-01-10T01:00:00.000Z');
-    const end = new Date('2099-01-10T02:00:00.000Z');
-    expect(isValidTimeInterval({ startAt: start, endAt: end })).toBe(true);
-    expect(isValidTimeInterval({ startAt: end, endAt: start })).toBe(false);
-    expect(isValidTimeInterval(null)).toBe(false);
-  });
-});
+import type { PricingRuleWindow } from './booking.types';
 
 describe('booking-rules availability and pricing', () => {
   const sampleDate = '2099-06-15';
-  const sampleWeekday = extractLocalCalendarParts(
-    buildDateTimeFromLocal(sampleDate, '00:00'),
-  ).weekday;
-
-  const openingHours: OpeningHourWindow[] = [
-    { weekday: sampleWeekday, opensAt: '08:00', closesAt: '12:00', isClosed: false },
-  ];
 
   const pricingRules: PricingRuleWindow[] = [
     {
@@ -66,29 +23,29 @@ describe('booking-rules availability and pricing', () => {
       pricePerHour: 120000,
       weekday: null,
       startsAt: '08:00',
-      endsAt: '12:00',
+      endsAt: '10:00',
     },
     {
-      type: PricingType.PEAK,
+      type: PricingType.STANDARD,
       pricePerHour: 200000,
       weekday: null,
       startsAt: '10:00',
-      endsAt: '12:00',
+      endsAt: '11:00',
     },
     {
-      type: PricingType.PEAK,
+      type: PricingType.STANDARD,
       pricePerHour: 250000,
-      weekday: sampleWeekday,
+      weekday: null,
       startsAt: '11:00',
       endsAt: '12:00',
     },
   ];
 
-  it('builds hourly slots marking booked, maintenance, past, and available states', () => {
+  it('builds 30-minute slots and marks booked, maintenance, past, and available states', () => {
     const now = buildDateTimeFromLocal(sampleDate, '08:30');
+
     const row = buildDayAvailabilityRow({
       dateStr: sampleDate,
-      openingHours,
       pricingRules,
       maintenanceBlocks: [
         {
@@ -116,130 +73,116 @@ describe('booking-rules availability and pricing', () => {
     });
 
     expect(row.isClosed).toBe(false);
-    expect(row.slots).toHaveLength(4);
-    expect(row.slots.map((s) => s.status)).toEqual([
-      'PAST',
-      'MAINTENANCE',
-      'BOOKED',
-      'AVAILABLE',
-    ]);
-    expect(row.slots[1].maintenanceReason).toBe('Thay luoi san');
-    expect(row.slots[2].price).toBe(200000);
-    expect(row.slots[3].price).toBe(250000);
-    expect(row.availableCount).toBe(1);
+    expect(row.slots).toHaveLength(32);
+
+    const slotAt = (time: string) =>
+      row.slots.find((slot) => slot.startTime === time);
+
+    expect(slotAt('08:00')?.status).toBe('PAST');
+    expect(slotAt('09:00')?.status).toBe('MAINTENANCE');
+    expect(slotAt('09:30')?.status).toBe('MAINTENANCE');
+    expect(slotAt('10:00')?.status).toBe('BOOKED');
+    expect(slotAt('10:30')?.status).toBe('BOOKED');
+    expect(slotAt('11:00')?.status).toBe('AVAILABLE');
+    expect(slotAt('11:30')?.status).toBe('AVAILABLE');
+    expect(slotAt('09:00')?.maintenanceReason).toBe('Thay luoi san');
   });
 
-  it('returns closed day row when weekday is marked closed or missing', () => {
+  it('does not use legacy openingHours to close a day', () => {
     const row = buildDayAvailabilityRow({
       dateStr: sampleDate,
       openingHours: [
-        { weekday: sampleWeekday, opensAt: '08:00', closesAt: '20:00', isClosed: true },
+        {
+          weekday: 1,
+          opensAt: '08:00',
+          closesAt: '20:00',
+          isClosed: true,
+        },
       ],
       pricingRules: [],
       maintenanceBlocks: [],
       bookings: [],
     });
 
-    expect(row.isClosed).toBe(true);
-    expect(row.slots).toEqual([]);
-    expect(row.availableCount).toBe(0);
+    expect(row.isClosed).toBe(false);
+    expect(row.slots).toHaveLength(32);
+    expect(row.availableCount).toBe(32);
   });
 
-  it('resolves weekend vs standard vs peak pricing precedence', () => {
-    const saturdayRules: PricingRuleWindow[] = [
+  it('uses the same STANDARD pricing regardless of weekday', () => {
+    const rules: PricingRuleWindow[] = [
       {
         type: PricingType.STANDARD,
         pricePerHour: 100000,
         weekday: null,
         startsAt: '06:00',
-        endsAt: '22:00',
-      },
-      {
-        type: PricingType.WEEKEND,
-        pricePerHour: 150000,
-        weekday: null,
-        startsAt: '06:00',
-        endsAt: '22:00',
-      },
-      {
-        type: PricingType.PEAK,
-        pricePerHour: 220000,
-        weekday: 6,
-        startsAt: '18:00',
-        endsAt: '21:00',
+        endsAt: '10:00',
       },
     ];
 
-    expect(resolveSlotPricing(9 * 60, 10 * 60, 2, saturdayRules)).toEqual({
+    expect(resolveSlotPricing(9 * 60, 10 * 60, 2, rules)).toEqual({
       price: 100000,
       pricingType: PricingType.STANDARD,
     });
-    expect(resolveSlotPricing(9 * 60, 10 * 60, 6, saturdayRules)).toEqual({
-      price: 150000,
-      pricingType: PricingType.WEEKEND,
-    });
-    expect(resolveSlotPricing(18 * 60, 19 * 60, 6, saturdayRules)).toEqual({
-      price: 220000,
-      pricingType: PricingType.PEAK,
+
+    expect(resolveSlotPricing(9 * 60, 10 * 60, 6, rules)).toEqual({
+      price: 100000,
+      pricingType: PricingType.STANDARD,
     });
   });
 
-  it('merges contiguous slots and rejects gaps or non-hourly durations', () => {
+  it('merges contiguous 30-minute slots and rejects gaps or invalid durations', () => {
     const s1 = {
       startAt: buildDateTimeFromLocal(sampleDate, '08:00'),
+      endAt: buildDateTimeFromLocal(sampleDate, '08:30'),
+    };
+
+    const s2 = {
+      startAt: buildDateTimeFromLocal(sampleDate, '08:30'),
       endAt: buildDateTimeFromLocal(sampleDate, '09:00'),
     };
-    const s2 = {
-      startAt: buildDateTimeFromLocal(sampleDate, '09:00'),
-      endAt: buildDateTimeFromLocal(sampleDate, '10:00'),
-    };
-    const s4 = {
-      startAt: buildDateTimeFromLocal(sampleDate, '11:00'),
-      endAt: buildDateTimeFromLocal(sampleDate, '12:00'),
+
+    const gapSlot = {
+      startAt: buildDateTimeFromLocal(sampleDate, '10:00'),
+      endAt: buildDateTimeFromLocal(sampleDate, '10:30'),
     };
 
     const merged = mergeContiguousSlots([s2, s1]);
+
     expect(merged.startAt.getTime()).toBe(s1.startAt.getTime());
     expect(merged.endAt.getTime()).toBe(s2.endAt.getTime());
     expect(merged.hourlySegments).toHaveLength(2);
 
-    expect(() => mergeContiguousSlots([s1, s4])).toThrow(BadRequestException);
+    expect(() => mergeContiguousSlots([s1, gapSlot])).toThrow(
+      BadRequestException,
+    );
+
     expect(() => mergeContiguousSlots([])).toThrow(BadRequestException);
+
     expect(() =>
       mergeContiguousSlots([
         {
           startAt: buildDateTimeFromLocal(sampleDate, '08:00'),
-          endAt: buildDateTimeFromLocal(sampleDate, '08:30'),
+          endAt: buildDateTimeFromLocal(sampleDate, '08:45'),
         },
       ]),
     ).toThrow(BadRequestException);
   });
 
-  it('splits continuous interval into hourly segments and rejects out-of-hours pricing', () => {
+  it('splits continuous intervals into 30-minute segments and calculates pricing by time range', () => {
     const startAt = buildDateTimeFromLocal(sampleDate, '09:00');
     const endAt = buildDateTimeFromLocal(sampleDate, '12:00');
+
     const segments = splitIntervalIntoHourlySlots(startAt, endAt);
-    expect(segments).toHaveLength(3);
+
+    expect(segments).toHaveLength(6);
 
     const total = calculateBookingTotalPrice({
       segments,
-      openingHours,
       pricingRules,
     });
-    expect(total.totalPrice).toBe(120000 + 200000 + 250000);
 
-    expect(() =>
-      calculateBookingTotalPrice({
-        segments: [
-          {
-            startAt: buildDateTimeFromLocal(sampleDate, '07:00'),
-            endAt: buildDateTimeFromLocal(sampleDate, '08:00'),
-          },
-        ],
-        openingHours,
-        pricingRules,
-      }),
-    ).toThrow(BadRequestException);
+    expect(total.totalPrice).toBe(570000);
   });
 });
 

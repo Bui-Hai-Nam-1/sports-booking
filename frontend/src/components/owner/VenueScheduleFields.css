@@ -1,0 +1,242 @@
+
+/* ===== DANH SÁCH SÂN CON ===== */
+
+.court-form-list {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.court-form-card {
+  padding: 24px;
+  border: 1px solid #dce9e1;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 5px 18px rgba(20, 83, 52, 0.06);
+}
+
+.court-form-card > .panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.court-form-card h3 {
+  margin: 0;
+  color: #176b46;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+/* ===== THÔNG TIN SÂN ===== */
+
+.venue-form-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.venue-form-fields label,
+.pricing-rule-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #344b3e;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.venue-form-fields input {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 13px;
+  border: 1px solid #dce7e0;
+  border-radius: 11px;
+  outline: none;
+  background: #fbfdfc;
+  color: #243b2e;
+  font: inherit;
+  font-weight: 500;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.venue-form-fields input:focus {
+  border-color: #279765;
+  box-shadow: 0 0 0 3px rgba(39, 151, 101, 0.12);
+}
+
+/* ===== KHUNG GIỜ HOẠT ĐỘNG ===== */
+
+.pricing-section {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid #e1eee6;
+  border-radius: 15px;
+  background: #f7fbf8;
+}
+
+.pricing-section > .panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.pricing-section h4 {
+  margin: 0 0 6px;
+  color: #176b46;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.pricing-section p {
+  margin: 0;
+  color: #718078;
+  font-size: 13px;
+}
+
+.pricing-rule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pricing-rule-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #e1eae4;
+  border-radius: 13px;
+  background: #ffffff;
+}
+
+/* ===== Ô NHẬP GIỜ 24H ===== */
+
+.pricing-rule-row input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #d5e5da;
+  border-radius: 11px;
+  outline: none;
+  background: #fbfdfc;
+  color: #176b46;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.pricing-rule-row input[type="text"]::placeholder {
+  color: #a4b5aa;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.pricing-rule-row input[type="text"]:focus {
+  border-color: #279765;
+  box-shadow: 0 0 0 3px rgba(39, 151, 101, 0.12);
+}
+
+.pricing-rule-row input[type="text"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* ===== NÚT THAO TÁC ===== */
+
+.court-form-card .button {
+  min-height: 42px;
+  padding: 9px 16px;
+  border: none;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s, filter 0.2s;
+}
+
+.court-form-card .button:hover:not(:disabled) {
+  filter: brightness(0.96);
+  transform: translateY(-1px);
+}
+
+.court-form-card .button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.court-form-card .button-muted {
+  background: #eaf2ed;
+  color: #35684c;
+}
+
+.court-form-card .button-primary {
+  background: #198754;
+  color: #ffffff;
+}
+
+.court-form-card .button-danger {
+  background: #fff0ed;
+  color: #c43d2d;
+}
+
+.court-form-card .empty-state {
+  padding: 18px;
+  border: 1px dashed #cbded1;
+  border-radius: 12px;
+  color: #718078;
+  text-align: center;
+}
+
+/* ===== RESPONSIVE ===== */
+
+@media (max-width: 768px) {
+  .court-form-card {
+    padding: 16px;
+  }
+
+  .venue-form-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .pricing-section {
+    padding: 14px;
+  }
+
+  .pricing-rule-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .pricing-rule-row > button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .pricing-rule-row {
+    grid-template-columns: 1fr;
+  }
+
+  .pricing-rule-row > button {
+    grid-column: auto;
+  }
+
+  .pricing-section > .panel-heading,
+  .court-form-card > .panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

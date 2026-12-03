@@ -198,6 +198,12 @@ describe('ReviewsService', () => {
 
     const result = await service.getReviewByBooking('b-owner', 'user-1');
 
+    expect(result).not.toBeNull();
+
+    if (result === null) {
+      throw new Error('Expected review to be returned');
+    }
+
     expect(result.id).toBe('review-1');
     expect(prisma.review.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { bookingId: 'b-owner' } }),

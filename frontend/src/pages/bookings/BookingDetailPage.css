@@ -1,0 +1,613 @@
+
+/* ==================================
+   BOOKING DETAIL PAGE
+================================== */
+
+.booking-detail-page {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px 24px 48px;
+  color: #1e293b;
+}
+
+/* Breadcrumb */
+
+.booking-detail-page .breadcrumb {
+  margin-bottom: 22px;
+  font-size: 14px;
+}
+
+.booking-detail-page .breadcrumb a {
+  color: #2563eb;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.booking-detail-page .breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+/* Header */
+
+.booking-detail-page .page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.booking-detail-page .page-header h2 {
+  margin: 0 0 12px;
+  color: #0f172a;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.booking-detail-page .header-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.booking-detail-page .text-muted {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.booking-detail-page .header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Alerts */
+
+.booking-detail-page .alert {
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+.booking-detail-page .alert-success {
+  color: #047857;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+}
+
+.booking-detail-page .alert-danger {
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+
+/* Main information cards */
+
+.booking-detail-page .detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.booking-detail-page .detail-card {
+  padding: 22px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+
+.booking-detail-page .detail-card h3,
+.booking-detail-page .detail-section h3 {
+  margin: 0 0 18px;
+  color: #0f172a;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* Information table */
+
+.booking-detail-page .info-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.booking-detail-page .info-table tr:not(:last-child) {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.booking-detail-page .info-table th,
+.booking-detail-page .info-table td {
+  padding: 13px 4px;
+  font-size: 14px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.booking-detail-page .info-table th {
+  width: 42%;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.booking-detail-page .info-table td {
+  color: #334155;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.booking-detail-page .info-table td strong {
+  color: #0f172a;
+}
+
+/* Price */
+
+.booking-detail-page .price-tag {
+  color: #059669;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.booking-detail-page .text-lg {
+  font-size: 19px;
+}
+
+.booking-detail-page .font-bold {
+  font-weight: 700;
+}
+
+/* Detail sections */
+
+.booking-detail-page .detail-section {
+  margin-top: 24px;
+  padding: 22px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+
+/* Review */
+
+.booking-detail-page .review-card {
+  padding: 18px;
+  background: #f8fafc;
+  border-radius: 10px;
+}
+
+.booking-detail-page .review-rating {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.booking-detail-page .review-comment {
+  margin: 14px 0 0;
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.booking-detail-page .text-sm {
+  font-size: 12px;
+}
+
+.booking-detail-page .text-italic {
+  font-style: italic;
+}
+
+/* Complaints */
+
+.booking-detail-page .complaints-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.booking-detail-page .complaint-card {
+  padding: 18px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.booking-detail-page .complaint-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.booking-detail-page .complaint-header strong {
+  color: #0f172a;
+  font-size: 15px;
+}
+
+.booking-detail-page .complaint-card > p {
+  margin: 0;
+  color: #475569;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.booking-detail-page .resolution-box {
+  margin-top: 16px;
+  padding: 14px;
+  background: #eff6ff;
+  border-left: 3px solid #3b82f6;
+  border-radius: 7px;
+}
+
+.booking-detail-page .resolution-box strong {
+  color: #1d4ed8;
+  font-size: 13px;
+}
+
+.booking-detail-page .resolution-box p {
+  margin: 8px 0 0;
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* Mobile */
+
+@media (max-width: 768px) {
+  .booking-detail-page {
+    padding: 20px 14px 36px;
+  }
+
+  .booking-detail-page .page-header {
+    flex-direction: column;
+  }
+
+  .booking-detail-page .page-header h2 {
+    font-size: 22px;
+  }
+
+  .booking-detail-page .header-actions {
+    width: 100%;
+  }
+
+  .booking-detail-page .detail-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .booking-detail-page .detail-card,
+  .booking-detail-page .detail-section {
+    padding: 17px;
+  }
+
+  .booking-detail-page .info-table th,
+  .booking-detail-page .info-table td {
+    padding: 11px 3px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 420px) {
+  .booking-detail-page .header-actions {
+    flex-direction: column;
+  }
+
+  .booking-detail-page .header-actions button {
+    width: 100%;
+  }
+
+  .booking-detail-page .review-rating {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+
+/* =====================================
+   CUSTOMER COMPLAINT HISTORY
+===================================== */
+
+.complaints-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.complaints-section-header h3 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.complaints-section-header p {
+  margin: 7px 0 0;
+  font-size: 13px;
+}
+
+.complaint-count {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  color: #2563eb;
+  background: #eff6ff;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.complaints-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.complaint-card {
+  padding: 19px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+}
+
+.complaint-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 14px;
+}
+
+.complaint-header > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.complaint-header strong {
+  color: #1e293b;
+  font-size: 14px;
+}
+
+.complaint-label {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.complaint-description {
+  margin: 0;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.resolution-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+}
+
+.resolution-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #166534;
+  font-size: 12px;
+}
+
+.resolution-box p {
+  margin: 9px 0 0;
+  color: #166534;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.complaint-pending-note {
+  margin-top: 15px;
+  padding: 11px 13px;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .complaints-section-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .complaint-card {
+    padding: 14px;
+  }
+
+  .complaint-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* =====================================
+   BOOKING DETAIL - CUSTOMER COMPLAINT
+===================================== */
+
+.booking-alert-close {
+  margin-left: auto;
+  padding: 0 5px;
+  color: inherit;
+  background: transparent;
+  border: none;
+  font-size: 21px;
+  cursor: pointer;
+}
+
+.complaints-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.complaints-section-header h3 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.complaints-section-header p {
+  margin: 7px 0 0;
+  font-size: 13px;
+}
+
+.complaint-count {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  color: #2563eb;
+  background: #eff6ff;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.complaints-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.complaint-card {
+  padding: 19px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+}
+
+.complaint-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 14px;
+}
+
+.complaint-header > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.complaint-header strong {
+  color: #1e293b;
+  font-size: 14px;
+}
+
+.complaint-label {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.complaint-description {
+  margin: 0;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.resolution-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+}
+
+.resolution-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #166534;
+  font-size: 12px;
+}
+
+.resolution-box p {
+  margin: 9px 0 0;
+  color: #166534;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.complaint-pending-note {
+  margin-top: 15px;
+  padding: 11px 13px;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.complaint-empty {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 30px 20px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.complaint-empty > span {
+  margin-bottom: 10px;
+  font-size: 28px;
+}
+
+.complaint-empty strong {
+  color: #334155;
+  font-size: 14px;
+}
+
+.complaint-empty p {
+  max-width: 420px;
+  margin: 8px 0 0;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+@media (max-width: 600px) {
+  .complaints-section-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .complaint-card {
+    padding: 14px;
+  }
+
+  .complaint-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+

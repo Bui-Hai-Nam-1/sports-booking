@@ -1,0 +1,240 @@
+
+/* ================================
+   MY BOOKINGS PAGE
+================================ */
+
+.my-bookings-page {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 24px 48px;
+  color: #1e293b;
+}
+
+.my-bookings-page .page-header {
+  margin-bottom: 28px;
+}
+
+.my-bookings-page .page-header h2 {
+  margin: 0 0 8px;
+  color: #0f172a;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.my-bookings-page .page-header p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+/* Filter bar */
+
+.my-bookings-page .filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 18px;
+  margin-bottom: 24px;
+  padding: 22px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+
+.my-bookings-page .filter-item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 180px;
+}
+
+.my-bookings-page .filter-label {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.my-bookings-page .form-select,
+.my-bookings-page .form-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  color: #334155;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  outline: none;
+  font-size: 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.my-bookings-page .form-select:focus,
+.my-bookings-page .form-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+/* Table container */
+
+.my-bookings-page .data-table-container,
+.my-bookings-page .data-table-wrapper {
+  overflow-x: auto;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+
+.my-bookings-page table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.my-bookings-page thead {
+  background: #f1f5f9;
+}
+
+.my-bookings-page th {
+  padding: 16px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.my-bookings-page td {
+  padding: 16px;
+  color: #334155;
+  border-top: 1px solid #e2e8f0;
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.my-bookings-page tbody tr {
+  transition: background 0.2s;
+}
+
+.my-bookings-page tbody tr:hover {
+  background: #f8fafc;
+}
+
+/* Court and venue */
+
+.my-bookings-page td strong {
+  display: inline-block;
+  margin-bottom: 5px;
+  color: #0f172a;
+  font-size: 14px;
+}
+
+.my-bookings-page .text-muted {
+  color: #64748b;
+}
+
+.my-bookings-page .text-sm {
+  font-size: 12px;
+}
+
+/* Price */
+
+.my-bookings-page .price-tag {
+  color: #059669;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Detail button */
+
+.my-bookings-page .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.my-bookings-page .btn-outline {
+  color: #2563eb;
+  background: #fff;
+  border: 1px solid #2563eb;
+}
+
+.my-bookings-page .btn-outline:hover {
+  color: #fff;
+  background: #2563eb;
+}
+
+.my-bookings-page .btn-sm {
+  min-height: 34px;
+}
+
+/* Pagination */
+
+.my-bookings-page .pagination,
+.my-bookings-page .data-table-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 14px 4px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+/* Empty state */
+
+.my-bookings-page .empty-state {
+  padding: 40px 20px;
+  color: #64748b;
+  text-align: center;
+}
+
+/* Mobile */
+
+@media (max-width: 768px) {
+  .my-bookings-page {
+    padding: 20px 14px 36px;
+  }
+
+  .my-bookings-page .page-header h2 {
+    font-size: 23px;
+  }
+
+  .my-bookings-page .filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .my-bookings-page .filter-item {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .my-bookings-page .data-table-container,
+  .my-bookings-page .data-table-wrapper {
+    border-radius: 10px;
+  }
+
+  .my-bookings-page .pagination,
+  .my-bookings-page .data-table-pagination {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

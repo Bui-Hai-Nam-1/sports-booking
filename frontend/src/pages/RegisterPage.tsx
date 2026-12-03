@@ -1,7 +1,8 @@
-
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../lib/api';
+
+type RegisterRole = 'CUSTOMER' | 'OWNER';
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -9,6 +10,7 @@ export function RegisterPage() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState<RegisterRole>('CUSTOMER');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -23,6 +25,7 @@ export function RegisterPage() {
         fullName,
         email,
         password,
+        role,
       });
 
       navigate('/login', {
@@ -43,9 +46,7 @@ export function RegisterPage() {
         </div>
 
         <div className="sb-auth-visual-content">
-          <span className="sb-auth-eyebrow">
-            FIND YOUR GAME
-          </span>
+          <span className="sb-auth-eyebrow">FIND YOUR GAME</span>
 
           <h1>
             Bắt đầu hành trình.
@@ -88,9 +89,7 @@ export function RegisterPage() {
               THAM GIA CÙNG CHÚNG TÔI
             </span>
             <h2>Tạo tài khoản</h2>
-            <p>
-              Điền thông tin bên dưới để bắt đầu.
-            </p>
+            <p>Điền thông tin bên dưới để bắt đầu.</p>
           </div>
 
           <form className="sb-auth-form" onSubmit={handleSubmit}>
@@ -112,6 +111,49 @@ export function RegisterPage() {
                 maxLength={100}
                 required
               />
+            </div>
+
+            {/* Chọn vai trò */}
+            <div className="sb-auth-field">
+              <label>Chọn vai trò tài khoản</label>
+
+              <div className="sb-auth-role-options">
+                <button
+                  type="button"
+                  className={`sb-auth-role-option ${
+                    role === 'CUSTOMER' ? 'active' : ''
+                  }`}
+                  onClick={() => setRole('CUSTOMER')}
+                  aria-pressed={role === 'CUSTOMER'}
+                >
+                  <span className="sb-auth-role-icon">👤</span>
+                  <span className="sb-auth-role-info">
+                    <strong>Khách hàng</strong>
+                    <small>Tìm kiếm và đặt sân</small>
+                  </span>
+                  <span className="sb-auth-role-check">
+                    {role === 'CUSTOMER' ? '✓' : ''}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`sb-auth-role-option ${
+                    role === 'OWNER' ? 'active' : ''
+                  }`}
+                  onClick={() => setRole('OWNER')}
+                  aria-pressed={role === 'OWNER'}
+                >
+                  <span className="sb-auth-role-icon">🏟️</span>
+                  <span className="sb-auth-role-info">
+                    <strong>Chủ sân</strong>
+                    <small>Quản lý sân và lịch đặt</small>
+                  </span>
+                  <span className="sb-auth-role-check">
+                    {role === 'OWNER' ? '✓' : ''}
+                  </span>
+                </button>
+              </div>
             </div>
 
             <div className="sb-auth-field">
@@ -142,6 +184,7 @@ export function RegisterPage() {
                   maxLength={72}
                   required
                 />
+
                 <button
                   type="button"
                   className="sb-auth-show-password"

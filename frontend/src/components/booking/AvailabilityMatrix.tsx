@@ -1,5 +1,10 @@
+
 import type { ReactNode } from 'react';
-import type { AvailabilitySlot, PricingType, SlotStatus } from '../../types/booking';
+import type {
+  AvailabilitySlot,
+  SlotStatus,
+} from '../../types/booking';
+
 import {
   AvailabilityMatrixContext,
   formatVnd,
@@ -8,17 +13,11 @@ import {
 
 function formatCompactPrice(amount: number): string {
   if (amount >= 1000) {
-    const k = Math.round(amount / 1000);
-    return `${k}k`;
+    return `${Math.round(amount / 1000)}k`;
   }
+
   return `${amount}đ`;
 }
-
-const PRICING_TIER_LABEL: Readonly<Record<PricingType, string>> = {
-  STANDARD: 'Thường',
-  WEEKEND: 'Cuối tuần',
-  PEAK: 'Giờ vàng',
-};
 
 const SLOT_STATUS_LABEL: Readonly<Record<SlotStatus, string>> = {
   AVAILABLE: 'Trống',
@@ -58,7 +57,10 @@ export function AvailabilityMatrixRoot({
         onToggleSlot,
       }}
     >
-      <section className="availability-matrix" aria-label="Lưới lịch trống sân">
+      <section
+        className="availability-matrix"
+        aria-label="Lưới lịch trống sân"
+      >
         {children}
       </section>
     </AvailabilityMatrixContext.Provider>
@@ -80,6 +82,7 @@ export function AvailabilityMatrixHeader({
         <h2>{title}</h2>
         {subtitle && <p className="matrix-subtitle">{subtitle}</p>}
       </div>
+
       {actions && <div className="matrix-actions">{actions}</div>}
     </header>
   );
@@ -87,19 +90,27 @@ export function AvailabilityMatrixHeader({
 
 export function AvailabilityMatrixLegend() {
   return (
-    <div className="matrix-legend" role="note" aria-label="Chú thích trạng thái">
+    <div
+      className="matrix-legend"
+      role="note"
+      aria-label="Chú thích trạng thái"
+    >
       <span className="legend-item">
         <i className="legend-swatch is-available" /> Trống
       </span>
+
       <span className="legend-item">
         <i className="legend-swatch is-selected" /> Đang chọn
       </span>
+
       <span className="legend-item">
         <i className="legend-swatch is-booked" /> Đã đặt
       </span>
+
       <span className="legend-item">
         <i className="legend-swatch is-maintenance" /> Bảo trì
       </span>
+
       <span className="legend-item">
         <i className="legend-swatch is-closed" /> Đóng cửa / Đã qua
       </span>
@@ -130,6 +141,7 @@ export function AvailabilityMatrixGrid({
             <th scope="col" className="matrix-sticky-col">
               {rowHeaderLabel}
             </th>
+
             {columns.map((column) => (
               <th scope="col" key={column}>
                 {column}
@@ -137,14 +149,21 @@ export function AvailabilityMatrixGrid({
             ))}
           </tr>
         </thead>
+
         <tbody>{children}</tbody>
       </table>
     </div>
   );
 }
 
-export function AvailabilityMatrixSlotCell({ slot }: { slot: AvailabilitySlot }) {
-  const { isSelected, onToggleSlot } = useAvailabilityMatrixContext();
+export function AvailabilityMatrixSlotCell({
+  slot,
+}: {
+  slot: AvailabilitySlot;
+}) {
+  const { isSelected, onToggleSlot } =
+    useAvailabilityMatrixContext();
+
   const selected = isSelected(slot);
   const isAvailable = slot.status === 'AVAILABLE';
 
@@ -175,14 +194,9 @@ export function AvailabilityMatrixSlotCell({ slot }: { slot: AvailabilitySlot })
         onClick={() => onToggleSlot(slot)}
       >
         {isAvailable ? (
-          <>
-            <strong className="slot-price">
-              {formatCompactPrice(slot.price)}
-            </strong>
-            <span className={`tier-tag tier-${slot.pricingType.toLowerCase()}`}>
-              {PRICING_TIER_LABEL[slot.pricingType]}
-            </span>
-          </>
+          <strong className="slot-price">
+            {formatCompactPrice(slot.price)}
+          </strong>
         ) : (
           <span className="slot-state-text">
             {SLOT_STATUS_LABEL[slot.status]}
@@ -204,10 +218,14 @@ export function AvailabilityMatrixRow({
 }) {
   return (
     <tr>
-      <th scope="row" className="matrix-sticky-col matrix-row-head">
+      <th
+        scope="row"
+        className="matrix-sticky-col matrix-row-head"
+      >
         <span>{rowLabel}</span>
         {rowMeta && <small>{rowMeta}</small>}
       </th>
+
       {cells.map((slot) => (
         <AvailabilityMatrixSlotCell
           key={`${slot.date}-${slot.startTime}`}
@@ -218,9 +236,16 @@ export function AvailabilityMatrixRow({
   );
 }
 
-export function AvailabilityMatrixSummary({ children }: { children?: ReactNode }) {
-  const { selectedSlots, totalPrice, selectionNotice } =
-    useAvailabilityMatrixContext();
+export function AvailabilityMatrixSummary({
+  children,
+}: {
+  children?: ReactNode;
+}) {
+  const {
+    selectedSlots,
+    totalPrice,
+    selectionNotice,
+  } = useAvailabilityMatrixContext();
 
   const first = selectedSlots[0];
   const last = selectedSlots[selectedSlots.length - 1];
@@ -232,28 +257,34 @@ export function AvailabilityMatrixSummary({ children }: { children?: ReactNode }
           {selectionNotice}
         </p>
       )}
+
       {selectedSlots.length === 0 ? (
         <p className="summary-hint">
-          Nhấn vào các ô <strong>Trống</strong> liên tiếp nhau để chọn 1 hoặc
-          nhiều giờ đặt sân.
+          Nhấn vào các ô <strong>Trống</strong> liên tiếp nhau để chọn
+          một hoặc nhiều giờ đặt sân.
         </p>
       ) : (
         <div className="summary-content">
           <div className="summary-details">
             <span className="summary-pill">
-              {selectedSlots.length} khung giờ liên tiếp
+              {selectedSlots.length} khung giờ
             </span>
+
             <p className="summary-time">
               Ngày <strong>{first.date}</strong> ·{' '}
               <strong>
                 {first.startTime} – {last.endTime}
               </strong>
             </p>
+
             <p className="summary-total">
               Tổng dự kiến: <strong>{formatVnd(totalPrice)}</strong>
             </p>
           </div>
-          {children && <div className="summary-actions">{children}</div>}
+
+          {children && (
+            <div className="summary-actions">{children}</div>
+          )}
         </div>
       )}
     </div>

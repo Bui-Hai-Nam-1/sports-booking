@@ -1,3 +1,4 @@
+
 import {
   BadRequestException,
   Injectable,
@@ -7,7 +8,6 @@ import { BookingStatus, VenueStatus } from '@prisma/client';
 import type { PaginatedResponse } from '../common/types/api.types';
 import { PrismaService } from '../prisma/prisma.service';
 import {
-  ACTIVE_BLOCKING_BOOKING_STATUSES,
   isValidDateString,
   type AvailabilitySlot,
   type CourtAvailabilityGridResponse,
@@ -19,19 +19,42 @@ import {
 import {
   addDaysToDateString,
   buildDateTimeFromLocal,
-  buildDayAvailabilityRow,
-  calculateBookingTotalPrice,
   extractLocalCalendarParts,
   intervalsOverlap,
-  resolveDayOpeningWindow,
   splitIntervalIntoHourlySlots,
   timeToMinutes,
+  calculateFixedBookingTotalPrice,
+  isWithinCourtOperatingWindow,
+  toNumericPrice,
 } from './booking-rules';
 import type {
   CourtAvailabilityGridQueryDto,
   SearchAvailabilityDto,
   VenueAvailabilityGridQueryDto,
 } from './dto/search-availability.dto';
+
+const SLOT_DURATION_MINUTES = 30;
+const SLOT_BLOCKING_BOOKING_STATUSES: BookingStatus[] = [
+  BookingStatus.CONFIRMED,
+];
+
+type OperatingWindow = {
+  opensAt: string;
+  closesAt: string;
+};
+
+type MaintenanceWindow = {
+  startAt: Date;
+  endAt: Date;
+  reason?: string | null;
+};
+
+type BookingWindow = {
+  id?: string;
+  startAt: Date;
+  endAt: Date;
+  status: BookingStatus;
+};
 
 @Injectable()
 export class AvailabilityService {
@@ -64,8 +87,18 @@ export class AvailabilityService {
         ...(query.area
           ? {
               OR: [
-                { address: { contains: query.area.trim(), mode: 'insensitive' } },
-                { name: { contains: query.area.trim(), mode: 'insensitive' } },
+                {
+                  address: {
+                    contains: query.area.trim(),
+                    mode: 'insensitive',
+                  },
+                },
+                {
+                  name: {
+                    contains: query.area.trim(),
+                    mode: 'insensitive',
+                  },
+                },
               ],
             }
           : {}),
@@ -84,7 +117,6 @@ export class AvailabilityService {
         },
       },
       include: {
-        openingHours: { orderBy: { weekday: 'asc' } },
         courts: {
           where: {
             isActive: true,
@@ -99,17 +131,27 @@ export class AvailabilityService {
           },
           orderBy: { createdAt: 'asc' },
           include: {
-            pricingRules: true,
+            operatingWindows: true,
             maintenanceBlocks: {
-              where: { startAt: { lt: dayEnd }, endAt: { gt: dayStart } },
-            },
-            bookings: {
               where: {
-                status: { in: [...ACTIVE_BLOCKING_BOOKING_STATUSES] },
                 startAt: { lt: dayEnd },
                 endAt: { gt: dayStart },
               },
-              select: { id: true, startAt: true, endAt: true, status: true },
+            },
+            bookings: {
+              where: {
+                status: {
+                  in: [...SLOT_BLOCKING_BOOKING_STATUSES],
+                },
+                startAt: { lt: dayEnd },
+                endAt: { gt: dayStart },
+              },
+              select: {
+                id: true,
+                startAt: true,
+                endAt: true,
+                status: true,
+              },
             },
           },
         },
@@ -120,16 +162,13 @@ export class AvailabilityService {
     const matches: SearchVenueMatch[] = [];
 
     for (const venue of venues) {
-      const { weekday } = extractLocalCalendarParts(dayStart);
-      const dayOpening = resolveDayOpeningWindow(weekday, venue.openingHours);
-
       const courtMatches: SearchCourtMatch[] = [];
 
       for (const court of venue.courts) {
-        const dayRow = buildDayAvailabilityRow({
+        const dayRow = this.buildCourtDayAvailabilityRow({
           dateStr: targetDate,
-          openingHours: venue.openingHours,
-          pricingRules: court.pricingRules,
+          pricePerHour: court.pricePerHour,
+          operatingWindows: court.operatingWindows,
           maintenanceBlocks: court.maintenanceBlocks,
           bookings: court.bookings,
           now,
@@ -138,9 +177,14 @@ export class AvailabilityService {
         const availableSlots = dayRow.slots.filter(
           (slot) => slot.status === 'AVAILABLE',
         );
+
         const prices = dayRow.slots.map((slot) => slot.price);
-        const minPricePerHour = prices.length ? Math.min(...prices) : 0;
-        const maxPricePerHour = prices.length ? Math.max(...prices) : 0;
+        const minPricePerHour = prices.length
+          ? Math.min(...prices)
+          : 0;
+        const maxPricePerHour = prices.length
+          ? Math.max(...prices)
+          : 0;
 
         let matchesRequestedWindow = availableSlots.length > 0;
         let requestedWindowPrice: number | null = null;
@@ -148,21 +192,22 @@ export class AvailabilityService {
         if (requestedRange) {
           matchesRequestedWindow = this.checkCourtMatchesWindow({
             requestedRange,
-            openingHours: venue.openingHours,
-            pricingRules: court.pricingRules,
+            pricePerHour: court.pricePerHour,
+            operatingWindows: court.operatingWindows,
             maintenanceBlocks: court.maintenanceBlocks,
             bookings: court.bookings,
             now,
           });
+
           if (matchesRequestedWindow) {
             const segments = splitIntervalIntoHourlySlots(
               requestedRange.startAt,
               requestedRange.endAt,
             );
-            requestedWindowPrice = calculateBookingTotalPrice({
+
+            requestedWindowPrice = calculateFixedBookingTotalPrice({
               segments,
-              openingHours: venue.openingHours,
-              pricingRules: court.pricingRules,
+              pricePerHour: court.pricePerHour,
             }).totalPrice;
           }
         }
@@ -187,6 +232,15 @@ export class AvailabilityService {
         continue;
       }
 
+      const venueWindows = venue.courts.flatMap((court) =>
+        court.operatingWindows,
+      );
+
+      const sortedWindows = [...venueWindows].sort(
+        (a, b) =>
+          timeToMinutes(a.opensAt) - timeToMinutes(b.opensAt),
+      );
+
       matches.push({
         id: venue.id,
         name: venue.name,
@@ -195,9 +249,17 @@ export class AvailabilityService {
         imageUrls: venue.imageUrls,
         sportTypes: venue.sportTypes,
         date: targetDate,
-        opensAt: dayOpening.opensAt,
-        closesAt: dayOpening.closesAt,
-        isClosed: dayOpening.isClosed,
+        opensAt: sortedWindows[0]?.opensAt ?? null,
+        closesAt:
+          sortedWindows.length > 0
+            ? sortedWindows.reduce((latest, current) =>
+                timeToMinutes(current.closesAt, true) >
+                timeToMinutes(latest, true)
+                  ? current.closesAt
+                  : latest,
+              sortedWindows[0].closesAt)
+            : null,
+        isClosed: sortedWindows.length === 0,
         courts: courtMatches,
       });
     }
@@ -208,7 +270,12 @@ export class AvailabilityService {
 
     return {
       items: matches.slice(offset, offset + limit),
-      meta: { page, limit, total, totalPages },
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages,
+      },
     };
   }
 
@@ -223,13 +290,14 @@ export class AvailabilityService {
       where: {
         id: courtId,
         isActive: true,
-        venue: { status: VenueStatus.APPROVED, isActive: true },
+        venue: {
+          status: VenueStatus.APPROVED,
+          isActive: true,
+        },
       },
       include: {
-        venue: {
-          include: { openingHours: { orderBy: { weekday: 'asc' } } },
-        },
-        pricingRules: true,
+        venue: true,
+        operatingWindows: true,
       },
     });
 
@@ -255,11 +323,18 @@ export class AvailabilityService {
       this.prisma.booking.findMany({
         where: {
           courtId,
-          status: { in: [...ACTIVE_BLOCKING_BOOKING_STATUSES] },
+          status: {
+            in: [...SLOT_BLOCKING_BOOKING_STATUSES],
+          },
           startAt: { lt: rangeEnd },
           endAt: { gt: rangeStart },
         },
-        select: { id: true, startAt: true, endAt: true, status: true },
+        select: {
+          id: true,
+          startAt: true,
+          endAt: true,
+          status: true,
+        },
         orderBy: { startAt: 'asc' },
       }),
     ]);
@@ -270,15 +345,18 @@ export class AvailabilityService {
 
     for (let offset = 0; offset < days; offset += 1) {
       const dateStr = addDaysToDateString(startDate, offset);
-      const dayRow = buildDayAvailabilityRow({
+
+      const dayRow = this.buildCourtDayAvailabilityRow({
         dateStr,
-        openingHours: court.venue.openingHours,
-        pricingRules: court.pricingRules,
+        pricePerHour: court.pricePerHour,
+        operatingWindows: court.operatingWindows,
         maintenanceBlocks,
         bookings,
         now,
       });
+
       schedule.push(dayRow);
+
       for (const slot of dayRow.slots) {
         columnLabels.add(`${slot.startTime}-${slot.endTime}`);
       }
@@ -314,9 +392,11 @@ export class AvailabilityService {
           },
           cells: columns.map((column) => {
             const [startTime] = column.split('-');
+
             return (
-              day.slots.find((slot) => slot.startTime === startTime) ??
-              this.buildClosedPlaceholderSlot(day.date, column)
+              day.slots.find(
+                (slot) => slot.startTime === startTime,
+              ) ?? this.buildClosedPlaceholderSlot(day.date, column)
             );
           }),
         })),
@@ -337,24 +417,37 @@ export class AvailabilityService {
     );
 
     const venue = await this.prisma.venue.findFirst({
-      where: { id: venueId, status: VenueStatus.APPROVED, isActive: true },
+      where: {
+        id: venueId,
+        status: VenueStatus.APPROVED,
+        isActive: true,
+      },
       include: {
-        openingHours: { orderBy: { weekday: 'asc' } },
         courts: {
           where: { isActive: true },
           orderBy: { createdAt: 'asc' },
           include: {
-            pricingRules: true,
+            operatingWindows: true,
             maintenanceBlocks: {
-              where: { startAt: { lt: dayEnd }, endAt: { gt: dayStart } },
-            },
-            bookings: {
               where: {
-                status: { in: [...ACTIVE_BLOCKING_BOOKING_STATUSES] },
                 startAt: { lt: dayEnd },
                 endAt: { gt: dayStart },
               },
-              select: { id: true, startAt: true, endAt: true, status: true },
+            },
+            bookings: {
+              where: {
+                status: {
+                  in: [...SLOT_BLOCKING_BOOKING_STATUSES],
+                },
+                startAt: { lt: dayEnd },
+                endAt: { gt: dayStart },
+              },
+              select: {
+                id: true,
+                startAt: true,
+                endAt: true,
+                status: true,
+              },
             },
           },
         },
@@ -366,25 +459,49 @@ export class AvailabilityService {
     }
 
     const { weekday } = extractLocalCalendarParts(dayStart);
-    const dayOpening = resolveDayOpeningWindow(weekday, venue.openingHours);
     const now = new Date();
 
     const courtRows = venue.courts.map((court) => ({
       court,
-      dayRow: buildDayAvailabilityRow({
+      dayRow: this.buildCourtDayAvailabilityRow({
         dateStr,
-        openingHours: venue.openingHours,
-        pricingRules: court.pricingRules,
+        pricePerHour: court.pricePerHour,
+        operatingWindows: court.operatingWindows,
         maintenanceBlocks: court.maintenanceBlocks,
         bookings: court.bookings,
         now,
       }),
     }));
 
-    const columns =
-      courtRows[0]?.dayRow.slots.map(
-        (slot) => `${slot.startTime}-${slot.endTime}`,
-      ) ?? [];
+    const columns = Array.from(
+      new Set(
+        courtRows.flatMap(({ dayRow }) =>
+          dayRow.slots.map(
+            (slot) => `${slot.startTime}-${slot.endTime}`,
+          ),
+        ),
+      ),
+    ).sort();
+
+    const venueWindows = venue.courts.flatMap((court) =>
+      court.operatingWindows,
+    );
+
+    const sortedWindows = [...venueWindows].sort(
+      (a, b) =>
+        timeToMinutes(a.opensAt) - timeToMinutes(b.opensAt),
+    );
+
+    const opensAt = sortedWindows[0]?.opensAt ?? null;
+    const closesAt =
+      sortedWindows.length > 0
+        ? sortedWindows.reduce((latest, current) =>
+            timeToMinutes(current.closesAt, true) >
+            timeToMinutes(latest, true)
+              ? current.closesAt
+              : latest,
+          sortedWindows[0].closesAt)
+        : null;
 
     return {
       venue: {
@@ -394,9 +511,9 @@ export class AvailabilityService {
       },
       date: dateStr,
       weekday,
-      isClosed: dayOpening.isClosed,
-      opensAt: dayOpening.opensAt,
-      closesAt: dayOpening.closesAt,
+      isClosed: sortedWindows.length === 0,
+      opensAt,
+      closesAt,
       matrix: {
         columns,
         rows: courtRows.map(({ court, dayRow }) => ({
@@ -406,19 +523,153 @@ export class AvailabilityService {
             sportType: court.sportType,
             availableCount: dayRow.availableCount,
           },
-          cells: dayRow.slots,
+          cells: columns.map((column) => {
+            const [startTime] = column.split('-');
+
+            return (
+              dayRow.slots.find(
+                (slot) => slot.startTime === startTime,
+              ) ?? this.buildClosedPlaceholderSlot(dateStr, column)
+            );
+          }),
         })),
       },
     };
+  }
+
+  private buildCourtDayAvailabilityRow(params: {
+    dateStr: string;
+    pricePerHour: number | string | { toString(): string };
+    operatingWindows: ReadonlyArray<OperatingWindow>;
+    maintenanceBlocks: ReadonlyArray<MaintenanceWindow>;
+    bookings: ReadonlyArray<BookingWindow>;
+    now: Date;
+  }): DayAvailabilityRow {
+    const {
+      dateStr,
+      pricePerHour,
+      operatingWindows,
+      maintenanceBlocks,
+      bookings,
+      now,
+    } = params;
+
+    const { weekday } = extractLocalCalendarParts(
+      buildDateTimeFromLocal(dateStr, '00:00'),
+    );
+
+    const validWindows = operatingWindows
+      .map((window) => ({
+        opensAt: window.opensAt,
+        closesAt: window.closesAt,
+        openMinutes: timeToMinutes(window.opensAt),
+        closeMinutes: timeToMinutes(window.closesAt, true),
+      }))
+      .filter(
+        (window) =>
+          window.openMinutes < window.closeMinutes &&
+          window.openMinutes % SLOT_DURATION_MINUTES === 0 &&
+          window.closeMinutes % SLOT_DURATION_MINUTES === 0,
+      )
+      .sort((a, b) => a.openMinutes - b.openMinutes);
+
+    const slots: AvailabilitySlot[] = [];
+    const hourlyPrice = toNumericPrice(pricePerHour);
+
+    for (const window of validWindows) {
+      for (
+        let minute = window.openMinutes;
+        minute + SLOT_DURATION_MINUTES <= window.closeMinutes;
+        minute += SLOT_DURATION_MINUTES
+      ) {
+        const endMinute = minute + SLOT_DURATION_MINUTES;
+
+        const startTime = this.formatMinutes(minute);
+        const endTime = this.formatMinutes(endMinute);
+
+        const startAt = buildDateTimeFromLocal(dateStr, startTime);
+        const endAt = buildDateTimeFromLocal(dateStr, endTime);
+
+        const maintenanceMatch = maintenanceBlocks.find((block) =>
+          intervalsOverlap(
+            { startAt, endAt },
+            block,
+          ),
+        );
+
+        const bookingMatch = bookings.find(
+          (booking) =>
+            SLOT_BLOCKING_BOOKING_STATUSES.includes(booking.status) &&
+            intervalsOverlap(
+              { startAt, endAt },
+              booking,
+            ),
+        );
+
+        const isPast = startAt.getTime() <= now.getTime();
+
+        let status: AvailabilitySlot['status'] = 'AVAILABLE';
+
+        if (maintenanceMatch) {
+          status = 'MAINTENANCE';
+        } else if (bookingMatch) {
+          status = 'BOOKED';
+        } else if (isPast) {
+          status = 'PAST';
+        }
+
+        slots.push({
+          date: dateStr,
+          startTime,
+          endTime,
+          startAt: startAt.toISOString(),
+          endAt: endAt.toISOString(),
+          status,
+          price: hourlyPrice / 2,
+          pricingType: 'STANDARD',
+          isBooked: Boolean(bookingMatch),
+          isMaintenance: Boolean(maintenanceMatch),
+          maintenanceReason: maintenanceMatch?.reason ?? undefined,
+        });
+      }
+    }
+
+    const firstWindow = validWindows[0];
+    const lastWindow = validWindows[validWindows.length - 1];
+
+    return {
+      date: dateStr,
+      weekday,
+      isClosed: validWindows.length === 0,
+      opensAt: firstWindow?.opensAt ?? null,
+      closesAt: lastWindow?.closesAt ?? null,
+      availableCount: slots.filter(
+        (slot) => slot.status === 'AVAILABLE',
+      ).length,
+      slots,
+    };
+  }
+
+  private formatMinutes(minutes: number): string {
+    const hours = Math.floor(minutes / 60);
+    const remainingMinutes = minutes % 60;
+
+    return `${String(hours).padStart(2, '0')}:${String(
+      remainingMinutes,
+    ).padStart(2, '0')}`;
   }
 
   private resolveTargetDate(rawDate?: string): string {
     if (!rawDate) {
       return extractLocalCalendarParts(new Date()).date;
     }
+
     if (!isValidDateString(rawDate)) {
-      throw new BadRequestException(`Invalid calendar date "${rawDate}"`);
+      throw new BadRequestException(
+        `Invalid calendar date "${rawDate}"`,
+      );
     }
+
     return rawDate;
   }
 
@@ -430,32 +681,39 @@ export class AvailabilityService {
     if (!startTime && !endTime) {
       return null;
     }
+
     if (!startTime || !endTime) {
       throw new BadRequestException(
         'Both startTime and endTime must be provided together when filtering by time',
       );
     }
+
     if (timeToMinutes(startTime) >= timeToMinutes(endTime, true)) {
-      throw new BadRequestException('endTime must be later than startTime');
+      throw new BadRequestException(
+        'endTime must be later than startTime',
+      );
     }
+
     const startAt = buildDateTimeFromLocal(dateStr, startTime);
     const endAt = buildDateTimeFromLocal(dateStr, endTime);
+
     splitIntervalIntoHourlySlots(startAt, endAt);
+
     return { startAt, endAt };
   }
 
   private checkCourtMatchesWindow(params: {
     requestedRange: { startAt: Date; endAt: Date };
-    openingHours: Parameters<typeof calculateBookingTotalPrice>[0]['openingHours'];
-    pricingRules: Parameters<typeof calculateBookingTotalPrice>[0]['pricingRules'];
-    maintenanceBlocks: Array<{ startAt: Date; endAt: Date }>;
-    bookings: Array<{ startAt: Date; endAt: Date; status: BookingStatus }>;
+    pricePerHour: number | string | { toString(): string };
+    operatingWindows: ReadonlyArray<OperatingWindow>;
+    maintenanceBlocks: ReadonlyArray<MaintenanceWindow>;
+    bookings: ReadonlyArray<BookingWindow>;
     now: Date;
   }): boolean {
     const {
       requestedRange,
-      openingHours,
-      pricingRules,
+      pricePerHour,
+      operatingWindows,
       maintenanceBlocks,
       bookings,
       now,
@@ -465,15 +723,25 @@ export class AvailabilityService {
       return false;
     }
 
+    if (
+      !isWithinCourtOperatingWindow({
+        startAt: requestedRange.startAt,
+        endAt: requestedRange.endAt,
+        operatingWindows,
+      })
+    ) {
+      return false;
+    }
+
     try {
       const segments = splitIntervalIntoHourlySlots(
         requestedRange.startAt,
         requestedRange.endAt,
       );
-      calculateBookingTotalPrice({
+
+      calculateFixedBookingTotalPrice({
         segments,
-        openingHours,
-        pricingRules,
+        pricePerHour,
       });
     } catch {
       return false;
@@ -482,13 +750,14 @@ export class AvailabilityService {
     const hasMaintenance = maintenanceBlocks.some((block) =>
       intervalsOverlap(requestedRange, block),
     );
+
     if (hasMaintenance) {
       return false;
     }
 
     const hasBookingConflict = bookings.some(
       (booking) =>
-        ACTIVE_BLOCKING_BOOKING_STATUSES.includes(booking.status) &&
+        SLOT_BLOCKING_BOOKING_STATUSES.includes(booking.status) &&
         intervalsOverlap(requestedRange, booking),
     );
 
@@ -500,12 +769,19 @@ export class AvailabilityService {
     column: string,
   ): AvailabilitySlot {
     const [startTime, endTime] = column.split('-');
+
     return {
       date: dateStr,
       startTime,
       endTime,
-      startAt: buildDateTimeFromLocal(dateStr, startTime).toISOString(),
-      endAt: buildDateTimeFromLocal(dateStr, endTime).toISOString(),
+      startAt: buildDateTimeFromLocal(
+        dateStr,
+        startTime,
+      ).toISOString(),
+      endAt: buildDateTimeFromLocal(
+        dateStr,
+        endTime,
+      ).toISOString(),
       status: 'CLOSED',
       price: 0,
       pricingType: 'STANDARD',
