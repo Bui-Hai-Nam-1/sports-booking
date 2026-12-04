@@ -1,0 +1,217 @@
+
+.admin-bookings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.admin-bookings-page .page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.admin-booking-total {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 22px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  min-width: 130px;
+}
+
+.admin-booking-total span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.admin-booking-total strong {
+  font-size: 24px;
+  color: #0f172a;
+}
+
+.admin-booking-filter {
+  padding: 22px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.admin-booking-filter-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.admin-booking-filter-heading h3,
+.admin-booking-table-heading h3 {
+  margin: 0 0 5px;
+  font-size: 17px;
+}
+
+.admin-booking-filter-heading p,
+.admin-booking-table-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.admin-booking-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.admin-booking-filter .filter-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-booking-filter .filter-item label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.admin-booking-filter .form-select,
+.admin-booking-filter .form-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #0f172a;
+}
+
+.admin-booking-table-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.admin-booking-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.admin-booking-customer {
+  min-width: 140px;
+}
+
+.admin-booking-price {
+  color: #0f766e;
+  white-space: nowrap;
+}
+
+.admin-booking-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 100px;
+}
+
+.admin-booking-completed {
+  color: #15803d;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-refund-empty {
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.admin-refund-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.admin-refund-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 20px;
+  background: #f1f5f9;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.admin-refund-completed {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.admin-refund-requested,
+.admin-refund-processing {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.admin-refund-rejected {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.admin-reject-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-reject-form > div:not(.form-group) {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.admin-reject-form > div span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.admin-reject-form > div strong {
+  color: #0f172a;
+}
+
+.admin-reject-form .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-reject-form .form-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  resize: vertical;
+}
+
+@media (max-width: 768px) {
+  .admin-booking-filter-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-booking-filter-heading {
+    align-items: flex-start;
+  }
+
+  .admin-booking-total {
+    width: 100%;
+  }
+}
