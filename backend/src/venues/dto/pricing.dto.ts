@@ -1,4 +1,6 @@
-import { Type } from 'class-transformer';
+
+import { Type } from "class-transformer";
+import { PricingType } from "@prisma/client";
 import {
   IsEnum,
   IsInt,
@@ -8,39 +10,31 @@ import {
   Matches,
   Max,
   Min,
-  ValidateIf,
-} from 'class-validator';
-import { PricingType } from '@prisma/client';
+} from "class-validator";
+
+const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 export class CreatePricingRuleDto {
   @IsEnum(PricingType)
   type!: PricingType;
-
-  @ValidateIf((dto: CreatePricingRuleDto) => dto.type === PricingType.STANDARD)
-  @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  pricePerHour?: number;
-
-  @ValidateIf((dto: CreatePricingRuleDto) => dto.type !== PricingType.STANDARD)
-  @Type(() => Number)
-  @IsInt()
-  @Min(10)
-  @Max(20)
-  increasePercent?: number;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(6)
-  weekday?: number;
+  weekday?: number | null;
 
   @IsString()
-  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  @Matches(timePattern)
   startsAt!: string;
 
   @IsString()
-  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+  @Matches(timePattern)
   endsAt!: string;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  pricePerHour!: number;
 }

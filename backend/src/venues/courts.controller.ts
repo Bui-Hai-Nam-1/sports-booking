@@ -13,11 +13,14 @@ import {
 import { Request } from 'express';
 import { AppRole, Roles } from '../common/auth/roles.decorator';
 import { RolesGuard } from '../common/auth/roles.guard';
+import { JwtAuthGuard } from '../modules/auth/guards/jwt-auth.guard';
 import { CreateMaintenanceBlockDto } from './dto/maintenance.dto';
 import { CreatePricingRuleDto } from './dto/pricing.dto';
-import { PricingQuoteDto } from './dto/pricing-quote.dto';
 import { UpdateCourtDto } from './dto/court.dto';
 import { VenuesService } from './venues.service';
+import { CreateCourtClosureRequestDto } from './dto/court-closure.dto';
+import { ReviewCourtClosureDto } from './dto/review-court-closure.dto';
+import { ProcessRefundDto } from './dto/process-refund.dto';
 
 interface UserRequest extends Request {
   user: { id: string; role: AppRole };
@@ -28,12 +31,22 @@ interface OptionalUserRequest extends Request {
 }
 
 @Controller('courts')
+
+
+
 export class CourtsController {
   constructor(private readonly venues: VenuesService) {}
-
+  @Get('admin/closure-requests')
+  @Roles('ADMIN')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  listAdminClosureRequests(
+    @Query('status') status?: 'PENDING' | 'APPROVED' | 'REJECTED',
+  ) {
+    return this.venues.listCourtClosureRequests(status);
+  }
   @Patch(':courtId')
   @Roles('OWNER')
-  @UseGuards(RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   update(
     @Req() request: UserRequest,
     @Param('courtId') courtId: string,
@@ -42,12 +55,6 @@ export class CourtsController {
     return this.venues.updateCourt(request.user.id, courtId, dto);
   }
 
-  @Delete(':courtId')
-  @Roles('OWNER')
-  @UseGuards(RolesGuard)
-  deactivate(@Req() request: UserRequest, @Param('courtId') courtId: string) {
-    return this.venues.deactivateCourt(request.user.id, courtId);
-  }
 
   @Get(':courtId/pricing')
   listPricing(@Param('courtId') courtId: string, @Req() request: OptionalUserRequest) {
@@ -55,24 +62,24 @@ export class CourtsController {
     return this.venues.listPricingRules(courtId, ownerId);
   }
 
-  @Get(':courtId/pricing/quote')
-  quotePricing(
-    @Param('courtId') courtId: string,
-    @Query() query: PricingQuoteDto,
-    @Req() request: OptionalUserRequest,
-  ) {
-    const ownerId = request.user?.role === 'OWNER' ? request.user.id : undefined;
-    return this.venues.quoteHourlyPrice(
-      courtId,
-      query.weekday,
-      query.time,
-      ownerId,
-    );
-  }
+  @Post(':courtId/closure-requests')
+@Roles('OWNER')
+@UseGuards(JwtAuthGuard, RolesGuard)
+createClosureRequest(
+  @Req() request: UserRequest,
+  @Param('courtId') courtId: string,
+  @Body() dto: CreateCourtClosureRequestDto,
+) {
+  return this.venues.createCourtClosureRequest(
+    request.user.id,
+    courtId,
+    dto,
+  );
+}
 
   @Post(':courtId/pricing')
   @Roles('OWNER')
-  @UseGuards(RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   createPricing(
     @Req() request: UserRequest,
     @Param('courtId') courtId: string,
@@ -83,7 +90,7 @@ export class CourtsController {
 
   @Delete(':courtId/pricing/:ruleId')
   @Roles('OWNER')
-  @UseGuards(RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   deletePricing(
     @Req() request: UserRequest,
     @Param('courtId') courtId: string,
@@ -100,7 +107,7 @@ export class CourtsController {
 
   @Post(':courtId/maintenance')
   @Roles('OWNER')
-  @UseGuards(RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   createMaintenance(
     @Req() request: UserRequest,
     @Param('courtId') courtId: string,
@@ -111,7 +118,7 @@ export class CourtsController {
 
   @Delete(':courtId/maintenance/:blockId')
   @Roles('OWNER')
-  @UseGuards(RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
   deleteMaintenance(
     @Req() request: UserRequest,
     @Param('courtId') courtId: string,
@@ -119,4 +126,43 @@ export class CourtsController {
   ) {
     return this.venues.deleteMaintenanceBlock(request.user.id, courtId, blockId);
   }
+  // Admin duyệt hoặc từ chối yêu cầu đóng sân
+  @Patch('admin/closure-requests/:requestId/review')
+  @Roles('ADMIN')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  reviewCourtClosureRequest(
+    @Req() request: UserRequest,
+    @Param('requestId') requestId: string,
+    @Body() dto: ReviewCourtClosureDto,
+  ) {
+    return this.venues.reviewCourtClosureRequest(
+      request.user.id,
+      requestId,
+      dto,
+    );
+  }
+  // Admin xem danh sách yêu cầu hoàn tiền
+@Get('admin/refunds')
+@Roles('ADMIN')
+@UseGuards(JwtAuthGuard, RolesGuard)
+listAdminRefunds(
+  @Query('status')
+  status?: 'REQUESTED' | 'PROCESSING' | 'COMPLETED' | 'REJECTED',
+) {
+  return this.venues.listRefunds(status);
+}
+  @Patch('admin/refunds/:refundId/process')
+@Roles('ADMIN')
+@UseGuards(JwtAuthGuard, RolesGuard)
+processAdminRefund(
+  @Req() request: UserRequest,
+  @Param('refundId') refundId: string,
+  @Body() dto: ProcessRefundDto,
+) {
+  return this.venues.processRefund(
+    request.user.id,
+    refundId,
+    dto,
+  );
+}
 }
